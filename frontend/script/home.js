@@ -79,7 +79,8 @@ const I18N = {
   en: {
     appTitle: "CropSense",
     appDescription: "Upload a crop leaf image for preliminary AI-powered disease screening",
-    screeningBannerHtml: "<strong>Preliminary Screening Only:</strong> CropSense uses a 134-class image model and is not a definitive laboratory diagnosis. Field lighting, cluttered backgrounds, overlapping symptoms, and unseen crops or diseases may cause errors or abstentions. Always consult a qualified agronomist or extension officer before applying chemical treatments.",
+    screeningSummaryHtml: "<strong>Preliminary Screening Only:</strong> Not a definitive diagnosis. Verify with an agronomist.",
+    screeningBannerHtml: "CropSense uses a 134-class image model (108 canonical conditions across 27 crops) and is not a definitive laboratory diagnosis. Field lighting, cluttered backgrounds, overlapping symptoms, non-leaf scenes, and unseen crops or diseases may cause errors or abstentions. Always consult a qualified agronomist or local KVK / extension officer before applying chemical treatments.",
     navAnalysisText: "Leaf Analysis",
     navSupportedText: "Supported Crops",
     navHistoryText: "Prediction History",
@@ -131,7 +132,8 @@ const I18N = {
   hi: {
     appTitle: "CropSense (क्रॉपसेंस)",
     appDescription: "प्रारंभिक एआई-संचालित रोग जांच के लिए फसल की पत्ती की तस्वीर अपलोड करें",
-    screeningBannerHtml: "<strong>केवल प्रारंभिक जांच (Preliminary Screening):</strong> CropSense 134-श्रेणी के इमेज मॉडल का उपयोग करता है और यह अंतिम प्रयोगशाला निदान नहीं है। रोशनी, खेत की पृष्ठभूमि, मिलते-जुलते लक्षण और अपरिचित फसल/रोग गलत परिणाम या अस्वीकृति का कारण बन सकते हैं। रासायनिक उपचार से पहले कृषि विशेषज्ञ से पुष्टि करें।",
+    screeningSummaryHtml: "<strong>केवल प्रारंभिक जांच:</strong> यह अंतिम निदान नहीं है। कृषि विशेषज्ञ से पुष्टि करें।",
+    screeningBannerHtml: "CropSense 134-श्रेणी के इमेज मॉडल (27 फसलों में 108 मानक स्थितियां) का उपयोग करता है और यह अंतिम प्रयोगशाला निदान नहीं है। रोशनी, खेत की पृष्ठभूमि, मिलते-जुलते लक्षण, गैर-पत्ती दृश्य और अपरिचित फसल/रोग गलत परिणाम या अस्वीकृति का कारण बन सकते हैं। रासायनिक उपचार से पहले कृषि विशेषज्ञ या स्थानीय KVK से पुष्टि करें।",
     navAnalysisText: "पत्ती विश्लेषण",
     navSupportedText: "समर्थित फसलें",
     navHistoryText: "पूर्वानुमान इतिहास",
@@ -385,6 +387,9 @@ function updateStaticText(lang = currentLang) {
   const historyPrivacyBannerText = document.getElementById("historyPrivacyBannerText");
   if (historyPrivacyBannerText) historyPrivacyBannerText.innerHTML = dict.historyPrivacyBannerHtml;
 
+  const screeningSummaryText = document.getElementById("screeningSummaryText");
+  if (screeningSummaryText && dict.screeningSummaryHtml) screeningSummaryText.innerHTML = dict.screeningSummaryHtml;
+
   const screeningBannerText = document.getElementById("screeningBannerText");
   if (screeningBannerText && dict.screeningBannerHtml) screeningBannerText.innerHTML = dict.screeningBannerHtml;
 
@@ -582,9 +587,24 @@ if (fileInput) {
 }
 
 
-// ---------------- CAMERA CAPTURE ----------------
+// ---------------- CAMERA CAPTURE (With Graceful File Upload Fallback) ----------------
 if (capturePhotoBtn) {
   capturePhotoBtn.addEventListener("click", async () => {
+    const hasCameraApi =
+      typeof navigator !== "undefined" &&
+      navigator.mediaDevices &&
+      typeof navigator.mediaDevices.getUserMedia === "function";
+
+    if (!hasCameraApi) {
+      const alertMsg = (currentLang === "hi") ? I18N.hi.cameraBlockedAlert : I18N.en.cameraBlockedAlert;
+      const fallbackMsg = (currentLang === "hi")
+        ? `${alertMsg} कृपया इसके बजाय फ़ाइल चुनें।`
+        : `${alertMsg} Camera is unavailable on this browser — please choose a file instead.`;
+      alert(fallbackMsg);
+      if (fileInput) fileInput.click();
+      return;
+    }
+
     try {
       if (uploadOptions) uploadOptions.style.display = "none";
 
@@ -602,7 +622,11 @@ if (capturePhotoBtn) {
 
     } catch (err) {
       const alertMsg = (currentLang === "hi") ? I18N.hi.cameraBlockedAlert : I18N.en.cameraBlockedAlert;
-      alert(alertMsg);
+      const fallbackMsg = (currentLang === "hi")
+        ? `${alertMsg} कृपया फ़ाइल अपलोड का उपयोग करें।`
+        : `${alertMsg} You can choose an image file instead.`;
+      alert(fallbackMsg);
+      if (fileInput) fileInput.click();
       console.error(err);
     }
   });
@@ -1862,6 +1886,25 @@ async function loadSupportedCrops() {
 }
 
 // Attach Navigation Event Listeners
+const navTabOrder = [navAnalysisBtn, navSupportedBtn, navHistoryBtn].filter(Boolean);
+if (navTabOrder.length > 0) {
+  navTabOrder.forEach((btn, idx) => {
+    btn.addEventListener("keydown", (e) => {
+      let nextIdx = null;
+      if (e.key === "ArrowRight") nextIdx = (idx + 1) % navTabOrder.length;
+      else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + navTabOrder.length) % navTabOrder.length;
+      else if (e.key === "Home") nextIdx = 0;
+      else if (e.key === "End") nextIdx = navTabOrder.length - 1;
+      if (nextIdx !== null) {
+        e.preventDefault();
+        const targetBtn = navTabOrder[nextIdx];
+        targetBtn.focus();
+        targetBtn.click();
+      }
+    });
+  });
+}
+
 if (navAnalysisBtn) {
   navAnalysisBtn.addEventListener("click", () => showSection("analysis"));
 }

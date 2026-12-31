@@ -2,14 +2,17 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0f172a">
   <title>CropSense - AI Plant Disease Detection</title>
   <link rel="stylesheet" href="style/home.css">
 </head>
 
 <body>
-  <!-- Animated leaf overlay -->
-  <div class="leaf-overlay">
+  <a href="#mainContent" class="skip-link">Skip to main content</a>
+
+  <!-- Animated leaf overlay (disabled under prefers-reduced-motion) -->
+  <div class="leaf-overlay" aria-hidden="true">
     <div class="leaf leaf1">🍃</div>
     <div class="leaf leaf2">🍃</div>
     <div class="leaf leaf3">🍃</div>
@@ -20,181 +23,204 @@
 
   <div class="container">
     <div class="card">
-      <!-- Language Selector -->
-      <div class="lang-bar">
-        <div class="lang-toggle-group" role="group" aria-label="Language selection / भाषा चुनें">
-          <button type="button" class="lang-btn active" id="langEnBtn" data-lang="en" aria-pressed="true" title="Switch to English">English</button>
-          <button type="button" class="lang-btn" id="langHiBtn" data-lang="hi" aria-pressed="false" title="हिंदी में बदलें">हिंदी</button>
-        </div>
-      </div>
-
-      <!-- Header Section -->
-      <div class="header">
-        <h1 class="title">
-          <span class="leaf-icon">🌿</span>
-          <span id="appTitle">CropSense</span>
-        </h1>
-        <p class="description" id="appDescription">Upload a crop leaf image for preliminary AI-powered disease screening</p>
-        <div class="history-privacy-banner" role="note" aria-label="Preliminary screening disclaimer" style="margin-top: 12px;">
-          <span class="banner-icon">⚠️</span>
-          <div class="banner-text" id="screeningBannerText">
-            <strong>Preliminary Screening Only:</strong> CropSense uses a 134-class image model and is not a definitive laboratory diagnosis. Field lighting, cluttered backgrounds, overlapping symptoms, and unseen crops or diseases may cause errors or abstentions. Always consult a qualified agronomist or extension officer before applying chemical treatments.
+      <!-- Compact Top Bar: Brand + Language Selector -->
+      <header class="header">
+        <div class="top-bar">
+          <div class="brand-group">
+            <h1 class="title">
+              <span class="leaf-icon" aria-hidden="true">🌿</span>
+              <span id="appTitle">CropSense</span>
+            </h1>
+          </div>
+          <div class="lang-bar">
+            <div class="lang-toggle-group" role="group" aria-label="Language selection / भाषा चुनें">
+              <button type="button" class="lang-btn active" id="langEnBtn" data-lang="en" aria-pressed="true" title="Switch to English">English</button>
+              <button type="button" class="lang-btn" id="langHiBtn" data-lang="hi" aria-pressed="false" title="हिंदी में बदलें">हिंदी</button>
+            </div>
           </div>
         </div>
-      </div>
 
-      <!-- Navigation Tabs -->
+        <p class="description" id="appDescription">Upload a crop leaf image for preliminary AI-powered disease screening</p>
+
+        <!-- Always-visible warning summary; full disclaimer expandable -->
+        <details class="screening-disclaimer-details" role="note" aria-label="Preliminary screening disclaimer">
+          <summary class="screening-disclaimer-summary">
+            <span class="disclaimer-summary-left">
+              <span class="banner-icon" aria-hidden="true">⚠️</span>
+              <span id="screeningSummaryText"><strong>Preliminary Screening Only:</strong> Not a definitive diagnosis. Verify with an agronomist.</span>
+            </span>
+            <span class="disclaimer-toggle-label" aria-hidden="true">▾</span>
+          </summary>
+          <div class="screening-disclaimer-body" id="screeningBannerText">
+            CropSense uses a 134-class image model (108 canonical conditions across 27 crops) and is not a definitive laboratory diagnosis. Field lighting, cluttered backgrounds, overlapping symptoms, non-leaf scenes, and unseen crops or diseases may cause errors or abstentions. Always consult a qualified agronomist or local KVK / extension officer before applying chemical treatments.
+          </div>
+        </details>
+      </header>
+
+      <!-- 3 Equal-Width Navigation Tabs -->
       <nav class="nav-tabs" role="tablist" aria-label="Main Navigation">
-        <button id="navAnalysisBtn" class="nav-tab active" role="tab" aria-selected="true" aria-controls="analysisSection">
-          <span class="tab-icon">📸</span>
-          <span id="navAnalysisText">Leaf Analysis</span>
+        <button type="button" id="navAnalysisBtn" class="nav-tab active" role="tab" aria-selected="true" aria-controls="analysisSection">
+          <span class="tab-icon" aria-hidden="true">📸</span>
+          <span class="tab-label" id="navAnalysisText">Leaf Analysis</span>
         </button>
-        <button id="navSupportedBtn" class="nav-tab" role="tab" aria-selected="false" aria-controls="supportedSection">
-          <span class="tab-icon">🌾</span>
-          <span id="navSupportedText">Supported Crops</span>
+        <button type="button" id="navSupportedBtn" class="nav-tab" role="tab" aria-selected="false" aria-controls="supportedSection">
+          <span class="tab-icon" aria-hidden="true">🌾</span>
+          <span class="tab-label" id="navSupportedText">Supported Crops</span>
         </button>
-        <button id="navHistoryBtn" class="nav-tab" role="tab" aria-selected="false" aria-controls="historySection">
-          <span class="tab-icon">📜</span>
-          <span id="navHistoryText">Prediction History</span>
+        <button type="button" id="navHistoryBtn" class="nav-tab" role="tab" aria-selected="false" aria-controls="historySection">
+          <span class="tab-icon" aria-hidden="true">📜</span>
+          <span class="tab-label" id="navHistoryText">Prediction History</span>
         </button>
       </nav>
 
-      <!-- Analysis Section (Active by default) -->
-      <div id="analysisSection" class="view-section active">
-        <!-- Main Upload Button -->
-        <button class="main-upload-btn" id="openUploadOptions">
-          <span id="uploadBtnText">Upload Photo</span>
-        </button>
+      <main id="mainContent">
+        <!-- Analysis Section (Active by default) -->
+        <section id="analysisSection" class="view-section active" role="tabpanel" aria-labelledby="navAnalysisBtn">
+          <div class="analysis-layout">
+            <div class="analysis-controls">
+              <!-- Main Upload Button -->
+              <button type="button" class="main-upload-btn" id="openUploadOptions">
+                <span id="uploadBtnText">Upload Photo</span>
+              </button>
 
-        <!-- Upload Options -->
-        <div id="uploadOptions" class="upload-options">
-          <button class="option-btn" id="capturePhotoBtn">
-            <span class="icon">📷</span>
-            <span id="capturePhotoText">Capture Photo</span>
-          </button>
-          <button class="option-btn" id="chooseFileBtn">
-            <span class="icon">📁</span>
-            <span id="chooseFileText">Choose File</span>
-          </button>
-        </div>
+              <!-- Upload Options -->
+              <div id="uploadOptions" class="upload-options">
+                <button type="button" class="option-btn" id="capturePhotoBtn">
+                  <span class="icon" aria-hidden="true">📷</span>
+                  <span id="capturePhotoText">Capture Photo</span>
+                </button>
+                <button type="button" class="option-btn" id="chooseFileBtn">
+                  <span class="icon" aria-hidden="true">📁</span>
+                  <span id="chooseFileText">Choose File</span>
+                </button>
+              </div>
 
-        <!-- Hidden File Input -->
-        <input type="file" id="fileInput" accept="image/*" style="display:none" />
+              <!-- Hidden File Input -->
+              <input type="file" id="fileInput" accept="image/*" style="display:none" />
 
-        <!-- Camera Stream -->
-        <video id="cameraStream" autoplay playsinline></video>
-        <button id="takePhotoBtn" class="take-photo-btn">
-          <span id="takePhotoText">Take Photo</span>
-        </button>
+              <!-- Camera Stream -->
+              <video id="cameraStream" autoplay playsinline muted></video>
+              <button type="button" id="takePhotoBtn" class="take-photo-btn">
+                <span id="takePhotoText">Take Photo</span>
+              </button>
 
-        <!-- Preview Section -->
-        <div id="preview" class="preview"></div>
+              <!-- Preview Section -->
+              <div id="preview" class="preview"></div>
 
-        <!-- Analyse Button -->
-        <button id="analyseBtn" class="analyse-btn">
-          <span id="analyseBtnText">Analyse</span>
-        </button>
+              <!-- Analyse Button -->
+              <button type="button" id="analyseBtn" class="analyse-btn">
+                <span id="analyseBtnText">Analyse</span>
+              </button>
+            </div>
 
-        <!-- Result Section -->
-        <div id="result" class="result"></div>
-      </div>
+            <!-- Result Section -->
+            <div id="result" class="result"></div>
+          </div>
+        </section>
 
-      <!-- Supported Crops & Diseases Section -->
-      <div id="supportedSection" class="view-section" style="display: none;">
-        <div class="history-header">
-          <div class="history-title-row">
-            <h2 class="history-title">
-              <span class="history-icon">🌾</span>
-              <span id="supportedTitleText">Supported Crops &amp; Diseases</span>
-            </h2>
-            <button id="backFromSupportedBtn" class="btn-history-action btn-return" title="Return to image analysis" aria-label="Back to analysis">
-              <span class="icon">←</span>
-              <span id="backFromSupportedText">Back to Analysis</span>
+        <!-- Supported Crops & Diseases Section -->
+        <section id="supportedSection" class="view-section" role="tabpanel" aria-labelledby="navSupportedBtn" style="display: none;">
+          <div class="history-header">
+            <div class="history-title-row">
+              <h2 class="history-title">
+                <span class="history-icon" aria-hidden="true">🌾</span>
+                <span id="supportedTitleText">Supported Crops &amp; Diseases</span>
+              </h2>
+              <button type="button" id="backFromSupportedBtn" class="btn-history-action btn-return" title="Return to image analysis" aria-label="Back to analysis">
+                <span class="icon" aria-hidden="true">←</span>
+                <span id="backFromSupportedText">Back to Analysis</span>
+              </button>
+            </div>
+            <p class="supported-subtitle" id="supportedSubtitleText">
+              Generated directly from the active 134-class model label map with verified duplicate aliases merged.
+            </p>
+          </div>
+
+          <!-- Summary Metrics -->
+          <div id="supportedStats" class="supported-stats" role="status" aria-live="polite"></div>
+
+          <!-- Preliminary Screening Disclaimer -->
+          <div class="history-privacy-banner supported-disclaimer" role="note" id="supportedDisclaimerBox">
+            <span class="banner-icon" aria-hidden="true">⚠️</span>
+            <div class="banner-text" id="supportedDisclaimerText">
+              <strong>Preliminary Screening Only:</strong> CropSense covers only the crops and conditions listed below and does not guarantee universal accuracy. Field lighting, cluttered backgrounds, overlapping symptoms, or unseen diseases may lead to errors or abstentions. Always verify with a qualified agronomist before applying treatment.
+            </div>
+          </div>
+
+          <!-- Search & Expand/Collapse Toolbar -->
+          <div class="supported-toolbar">
+            <input
+              type="search"
+              id="cropSearchInput"
+              class="crop-search-input"
+              placeholder="Search crop or disease (English / हिंदी)..."
+              aria-label="Search supported crops or diseases"
+            />
+            <button type="button" id="toggleAllCropsBtn" class="btn-history-action">
+              <span id="toggleAllCropsText">Expand All</span>
             </button>
           </div>
-          <p class="supported-subtitle" id="supportedSubtitleText">
-            Generated directly from the active 134-class model label map with verified duplicate aliases merged.
-          </p>
-        </div>
 
-        <!-- Summary Metrics -->
-        <div id="supportedStats" class="supported-stats" role="status" aria-live="polite"></div>
+          <!-- Dynamic Expandable Crop-Wise List -->
+          <div id="supportedCropsList" class="supported-crops-list"></div>
 
-        <!-- Preliminary Screening Disclaimer -->
-        <div class="history-privacy-banner supported-disclaimer" role="note" id="supportedDisclaimerBox">
-          <span class="banner-icon">⚠️</span>
-          <div class="banner-text" id="supportedDisclaimerText">
-            <strong>Preliminary Screening Only:</strong> CropSense covers only the crops and conditions listed below and does not guarantee universal accuracy. Field lighting, cluttered backgrounds, overlapping symptoms, or unseen diseases may lead to errors or abstentions. Always verify with a qualified agronomist before applying treatment.
+          <!-- Suitable Leaf Guide & Rejection Reasons -->
+          <div class="supported-guide-card" id="supportedGuideCard">
+            <div class="guide-grid">
+              <div class="guide-col">
+                <h3 class="guide-heading" id="guideSuitableTitle">✅ How to Capture a Suitable Leaf Image</h3>
+                <ul class="guide-list" id="guideSuitableList">
+                  <li>Photograph a single crop leaf filling most of the frame in bright, natural daylight.</li>
+                  <li>Keep symptoms in sharp focus; avoid motion blur, strong flash glare, or heavy shadows.</li>
+                  <li>Use a clean, plain background whenever possible and avoid covering the leaf with hands.</li>
+                </ul>
+              </div>
+              <div class="guide-col">
+                <h3 class="guide-heading guide-heading-warn" id="guideRejectTitle">🚫 Why Some Images May Be Rejected</h3>
+                <ul class="guide-list" id="guideRejectList">
+                  <li><strong>Human faces &amp; selfies:</strong> Rejected by skin-tone and framing checks to prevent false disease diagnoses on portraits.</li>
+                  <li><strong>Flowers &amp; fruits:</strong> Non-leaf produce and blossoms lack expected leaf color/structure or fall outside leaf screening rules (even though some legacy classes mention produce states).</li>
+                  <li><strong>Blank, blurry, or unsupported images:</strong> Low-contrast, noisy, corrupt, oversized (&gt; 5 MB), or non-plant objects and crops not listed above cannot be reliably screened.</li>
+                </ul>
+              </div>
+            </div>
           </div>
-        </div>
+        </section>
 
-        <!-- Search & Expand/Collapse Toolbar -->
-        <div class="supported-toolbar">
-          <input
-            type="search"
-            id="cropSearchInput"
-            class="crop-search-input"
-            placeholder="Search crop or disease (English / हिंदी)..."
-            aria-label="Search supported crops or diseases"
-          />
-          <button type="button" id="toggleAllCropsBtn" class="btn-history-action">
-            <span id="toggleAllCropsText">Expand All</span>
-          </button>
-        </div>
+        <!-- History Section -->
+        <section id="historySection" class="view-section" role="tabpanel" aria-labelledby="navHistoryBtn" style="display: none;">
+          <div class="history-header">
+            <div class="history-title-row">
+              <h2 class="history-title">
+                <span class="history-icon" aria-hidden="true">📜</span>
+                <span id="historyTitleText">Previous Predictions</span>
+              </h2>
+              <div class="history-actions">
+                <button type="button" id="refreshHistoryBtn" class="btn-history-action" title="Refresh history list" aria-label="Refresh history">
+                  <span class="icon" aria-hidden="true">🔄</span>
+                  <span id="refreshHistoryText">Refresh</span>
+                </button>
+                <button type="button" id="backToAnalysisBtn" class="btn-history-action btn-return" title="Return to image analysis" aria-label="Back to analysis">
+                  <span class="icon" aria-hidden="true">←</span>
+                  <span id="backToAnalysisText">Back to Analysis</span>
+                </button>
+              </div>
+            </div>
 
-        <!-- Dynamic Expandable Crop-Wise List -->
-        <div id="supportedCropsList" class="supported-crops-list"></div>
-
-        <!-- Suitable Leaf Guide & Rejection Reasons -->
-        <div class="supported-guide-card" id="supportedGuideCard">
-          <h3 class="guide-heading" id="guideSuitableTitle">✅ How to Capture a Suitable Leaf Image</h3>
-          <ul class="guide-list" id="guideSuitableList">
-            <li>Photograph a single crop leaf filling most of the frame in bright, natural daylight.</li>
-            <li>Keep symptoms in sharp focus; avoid motion blur, strong flash glare, or heavy shadows.</li>
-            <li>Use a clean, plain background whenever possible and avoid covering the leaf with hands.</li>
-          </ul>
-          <h3 class="guide-heading guide-heading-warn" id="guideRejectTitle">🚫 Why Some Images May Be Rejected</h3>
-          <ul class="guide-list" id="guideRejectList">
-            <li><strong>Human faces &amp; selfies:</strong> Rejected by skin-tone and framing checks to prevent false disease diagnoses on portraits.</li>
-            <li><strong>Flowers &amp; fruits:</strong> Non-leaf produce and blossoms lack expected leaf color/structure or fall outside leaf screening rules (even though some legacy classes mention produce states).</li>
-            <li><strong>Blank, blurry, or unsupported images:</strong> Low-contrast, noisy, corrupt, oversized (&gt; 5 MB), or non-plant objects and crops not listed above cannot be reliably screened.</li>
-          </ul>
-        </div>
-      </div>
-
-      <!-- History Section -->
-      <div id="historySection" class="view-section" style="display: none;">
-        <div class="history-header">
-          <div class="history-title-row">
-            <h2 class="history-title">
-              <span class="history-icon">📜</span>
-              <span id="historyTitleText">Previous Predictions</span>
-            </h2>
-            <div class="history-actions">
-              <button id="refreshHistoryBtn" class="btn-history-action" title="Refresh history list" aria-label="Refresh history">
-                <span class="icon">🔄</span>
-                <span id="refreshHistoryText">Refresh</span>
-              </button>
-              <button id="backToAnalysisBtn" class="btn-history-action btn-return" title="Return to image analysis" aria-label="Back to analysis">
-                <span class="icon">←</span>
-                <span id="backToAnalysisText">Back to Analysis</span>
-              </button>
+            <div class="history-privacy-banner" role="status">
+              <span class="banner-icon" aria-hidden="true">ℹ️</span>
+              <div class="banner-text" id="historyPrivacyBannerText">
+                <strong>Shared Local System Log (SQLite):</strong> History records are stored locally on this system and shared across sessions. No individual user accounts, authentication, or private data isolation are active.
+              </div>
             </div>
           </div>
 
-          <div class="history-privacy-banner" role="status">
-            <span class="banner-icon">ℹ️</span>
-            <div class="banner-text" id="historyPrivacyBannerText">
-              <strong>Shared Local System Log (SQLite):</strong> History records are stored locally on this system and shared across sessions. No individual user accounts, authentication, or private data isolation are active.
-            </div>
+          <!-- Dynamic History Content Container -->
+          <div id="historyContent" class="history-content">
+            <!-- Populated by JavaScript -->
           </div>
-        </div>
-
-        <!-- Dynamic History Content Container -->
-        <div id="historyContent" class="history-content">
-          <!-- Populated by JavaScript -->
-        </div>
-      </div>
+        </section>
+      </main>
     </div>
   </div>
 
