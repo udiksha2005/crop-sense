@@ -1,10 +1,14 @@
+from typing import List
 from fastapi import APIRouter, UploadFile, File, Depends, HTTPException
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 from backend.database.connection import get_db
+from backend.database import schemas
 from backend.services.prediction_service import process_prediction
 from backend.services.database_service import get_prediction_history
 from backend.core.exceptions import InvalidImageError
+from backend.core.security import verify_telemetry_access, verify_history_access
 from backend.config.config import get_settings
 from backend.utils.logger import error_logger
 
@@ -26,12 +30,15 @@ def health_check(db: Session = Depends(get_db)):
     model_status = "loaded" if model is not None else "not loaded"
     overall_status = "healthy" if db_status == "connected" and model_status == "loaded" else "degraded"
 
-    return {
+    payload = {
         "status": overall_status,
         "database": db_status,
         "model": model_status,
         "version": settings.APP_VERSION
     }
+    if overall_status != "healthy":
+        return JSONResponse(status_code=503, content=payload)
+    return payload
 
 @router.post("/predict")
 async def predict(file: UploadFile = File(...), db: Session = Depends(get_db)):
@@ -39,7 +46,11 @@ async def predict(file: UploadFile = File(...), db: Session = Depends(get_db)):
         raise InvalidImageError()
     return await process_prediction(file, db)
 
-@router.get("/history")
+@router.get(
+    "/history",
+    response_model=List[schemas.PredictionResponse],
+    dependencies=[Depends(verify_history_access)]
+)
 def get_history(db: Session = Depends(get_db)):
     try:
         history = get_prediction_history(db)
@@ -47,3 +58,16 @@ def get_history(db: Session = Depends(get_db)):
     except Exception as e:
         error_logger.error(f"Error retrieving prediction history: {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail="Failed to retrieve prediction history.")
+
+@router.get(
+    "/telemetry/abstentions",
+    response_model=List[schemas.AbstentionResponse],
+    dependencies=[Depends(verify_telemetry_access)]
+)
+def get_abstention_telemetry(db: Session = Depends(get_db)):
+    try:
+        from backend.services.database_service import get_abstention_records
+        return get_abstention_records(db)
+    except Exception as e:
+        error_logger.error(f"Error retrieving abstention telemetry: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to retrieve abstention telemetry.")

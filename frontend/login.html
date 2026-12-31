@@ -3,24 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CropSense – Login / Sign Up</title>
+  <title>CropSense – Authentication Unavailable</title>
   <link rel="stylesheet" href="style/login.css" />
 </head>
 <body>
-  <!-- Animated background elements -->
   <div class="background-container">
     <div class="leaf leaf-1"></div>
     <div class="leaf leaf-2"></div>
     <div class="leaf leaf-3"></div>
-    <div class="particle"></div>
-    <div class="particle"></div>
-    <div class="particle"></div>
-    <div class="particle"></div>
-    <div class="particle"></div>
-    <div class="particle"></div>
-    <div class="wave wave-1"></div>
-    <div class="wave wave-2"></div>
-    <div class="wave wave-3"></div>
   </div>
 
   <div class="auth-container">
@@ -34,53 +24,21 @@
         </div>
         <h1 class="app-title">CropSense</h1>
       </div>
-      <p class="subtitle">Smart crop disease detection for farmers</p>
+      <p class="subtitle">Preliminary crop leaf disease screening</p>
 
-      <!-- Toggle buttons -->
-      <div class="tab-switch">
-        <button id="signup-tab" class="tab active">Sign Up</button>
-        <button id="login-tab" class="tab">Login</button>
+      <div class="form" role="status" aria-live="polite">
+        <h2>Accounts &amp; Login Disabled</h2>
+        <p>
+          Individual user accounts, sign-up, and login are not implemented in this deployment.
+          To prevent misleading access, authentication forms are disabled and shared prediction
+          history is restricted from public access.
+        </p>
+        <p style="margin-top: 12px;">
+          <a href="home.html" class="primary-btn" style="display: inline-block; text-align: center; text-decoration: none;">
+            Continue to Leaf Analysis
+          </a>
+        </p>
       </div>
-
-      <!-- Sign Up Form -->
-      <form id="signup-form" class="form" method="POST" action="/signup">
-        <h2>Create Account</h2>
-
-        <label>Email</label>
-        <input type="email" name="email" required placeholder="Enter your email" />
-
-        <label>Password</label>
-        <input
-          type="password"
-          name="password"
-          id="signup-password"
-          required
-          placeholder="Create a strong password"
-        />
-        <small class="hint">
-          Password must be at least 8 characters, include 1 capital letter,
-          2 numbers, and 1 punctuation.
-        </small>
-
-        <div id="signup-error" class="error-msg"></div>
-
-        <button type="submit" class="primary-btn">Sign Up</button>
-      </form>
-
-      <!-- Login Form -->
-      <form id="login-form" class="form hidden" method="POST" action="/login">
-        <h2>Welcome Back</h2>
-
-        <label>Email</label>
-        <input type="email" name="email" required placeholder="Enter your registered email" />
-
-        <label>Password</label>
-        <input type="password" name="password" required placeholder="Enter your password" />
-
-        <div id="login-error" class="error-msg"></div>
-
-        <button type="submit" class="primary-btn">Login</button>
-      </form>
     </div>
   </div>
 

@@ -1,61 +1,106 @@
-#Crop Sense – AI Crop Disease Detection System
+# CropSense — Preliminary AI Crop Leaf Disease Screening
 
-Crop Sense is an AI-powered system that helps farmers quickly identify crop leaf diseases using an image and receive instant treatment recommendations.
+CropSense is an academic web application that provides preliminary screening of crop leaf images using a local PyTorch MobileNetV2 classifier (134 classes) with input suitability checks, fail-closed chemical guidance policies, bilingual UI (English/Hindi), and FastAPI serving both the API and static frontend.
 
-# How It Works
+> **Important Limitation:** CropSense is a **preliminary screening tool only**, not a definitive laboratory or agronomic diagnosis. Field lighting, cluttered backgrounds, overlapping symptoms, non-leaf scenes, and unseen crops or diseases may cause errors or abstentions. Always consult a qualified agronomist or agricultural extension officer before applying chemical treatments.
 
-1. User uploads a crop leaf image.
-2. Backend preprocesses the image (resize, RGB conversion).
-3. A custom-trained MobileNetV2 model performs disease classification.
-4. The system returns:
-   - Predicted disease
-   - Confidence score
-   - Recommended treatment
-5. Prediction is stored in the database for history tracking.
-   
-# Model Details
+## Architecture
 
-- Architecture: MobileNetV2 (Transfer Learning)
-- Dataset: PlantVillage
-- Framework: PyTorch
-- Inference: Local (No third-party dependency)
+* **Backend**: FastAPI, SQLAlchemy, PyTorch (CPU-only in production), Pillow, NumPy
+* **Frontend**: Static HTML/CSS/JS mounted at `/app` (redirects to `/app/home.html`)
+* **Model**: MobileNetV2 (`backend/crop_sense_model.pth`, 134 classes, local CPU inference)
+* **Leaf Detector**: Safe pass-through in `backend/leaf_detector.py` (no generic COCO YOLO cropping)
+* **Uploads**: Disabled by default (`PERSIST_UPLOADS=false`) for public academic deployment so uploaded images are not retained on disk
+* **Database**: Fresh SQLite database on persistent disk in production (`sqlite:////data/cropsense_prod.db`) or PostgreSQL via `DATABASE_URL`
 
-# Trained Model Weights
+## Model Checkpoint Provisioning
 
-The trained model file is not included in this repository to keep it lightweight.
+The trained checkpoint is excluded from Git (`.gitignore`). Do **not** commit model weights to the repository.
 
-Download the trained model from: https://drive.google.com/file/d/1OX7aMCOkSvTaNsT3ghYdF49iLw4PZa_Z/view?usp=sharing
+Expected verified artifact:
+* Target path: `backend/crop_sense_model.pth`
+* Exact size: `9,829,643` bytes
+* SHA-256: `cd3d7a003ec3a0550ebd98386f78cfb5e75a0541960c3a660ead56bc9a3d324a`
+* Classifier head shape: `(134, 1280)`
 
-After downloading, place the file inside: backend/
+For cloud/CI builds, upload `backend/crop_sense_model.pth` to private or controlled HTTPS object storage (e.g., Cloudflare R2, S3 presigned URL, or GCS) and pass the direct HTTPS URL as the build-time `MODEL_WEIGHTS_URL` argument. `backend/utils/download_weights.py` enforces HTTPS, size caps, SHA-256 verification, and atomic replacement without printing URLs/tokens.
 
-Expected structure:
+Verify local artifacts anytime:
+```bash
+python -m backend.utils.verify_model_artifact
+```
 
-crop-sense/
-├── backend/
-│   ├── crop_sense_model.pth
-│   ├── main.py
-│   ├── model_loader.py
+## Local Setup
 
-# Tech Stack
+```bash
+python -m venv venv
+# Windows: venv\Scripts\activate
+# Linux/macOS: source venv/bin/activate
 
-- FastAPI
-- PyTorch
-- SQLAlchemy
-- Pillow
-- Python
+pip install -r backend/requirements-prod.txt
+cp backend/.env.example .env
+# Edit .env (set DEBUG=true only for local development if you want unauthenticated /history and /telemetry/abstentions)
 
-# Features
+# Place verified backend/crop_sense_model.pth locally, then verify:
+python -m backend.utils.verify_model_artifact
 
-- Custom-trained ML model
-- Local inference (no external API dependency)
-- Confidence scoring
-- Disease → solution mapping
-- Prediction history logging
-- REST API architecture
+# Start server (single worker):
+uvicorn backend.main:app --host 127.0.0.1 --port 8000 --workers 1
+```
 
-# Future Improvements
+Open `http://127.0.0.1:8000/app/home.html`.
 
-- Cloud deployment
-- Dockerization
-- Improved model calibration
-- Frontend UI enhancement
+## Security Defaults & Environment Variables
+
+| Variable | Default | Purpose |
+| :--- | :--- | :--- |
+| `DEBUG` | `false` | Fail-closed production mode; keep `false` publicly |
+| `DATABASE_URL` | `sqlite:///./cropsense_app.db` | Set to `sqlite:////data/cropsense_prod.db` on Render persistent disk |
+| `UPLOAD_DIRECTORY` | `backend/uploads` | Private storage path (only used if `PERSIST_UPLOADS=true`) |
+| `PERSIST_UPLOADS` | `false` | Keeps user-uploaded images off disk in public academic deployment |
+| `MAX_UPLOAD_SIZE` | `5242880` | 5 MB hard upload cap enforced incrementally (returns HTTP `413`) |
+| `CONFIDENCE_THRESHOLD` | `60.0` | Low-confidence abstention threshold (%) |
+| `ALLOWED_ORIGINS` | localhost dev list | Set to `https://<your-domain>` in production |
+| `TELEMETRY_API_KEY` | unset | Required via `X-Telemetry-Key` for `/telemetry/abstentions` in prod |
+| `HISTORY_API_KEY` | unset | Required via `X-History-Key` for `/history` in prod |
+| `ALLOW_PUBLIC_HISTORY` | `false` | Keep `false` publicly; per-user accounts/login are disabled |
+| `MODEL_WEIGHTS_URL` | unset | Build-time only HTTPS URL for `crop_sense_model.pth` |
+
+## API Endpoints
+
+* `GET /` — Service status and `/app/home.html` link
+* `GET /app/home.html` — Web UI (English & Hindi)
+* `GET /app/login.html` — Disabled authentication notice (no user accounts active)
+* `GET /health` & `GET /api/v1/health` — Returns HTTP `200` when healthy (`database: connected`, `model: loaded`), HTTP `503` when degraded
+* `POST /predict` & `POST /api/v1/predict` — Leaf image screening (`image/jpeg`, `image/png`, max 5 MB)
+* `GET /history` & `GET /api/v1/history` — Protected (`X-History-Key`); HTTP `403` publicly
+* `GET /telemetry/abstentions` & `GET /api/v1/telemetry/abstentions` — Protected (`X-Telemetry-Key`); HTTP `403` publicly
+
+## Docker Build & Run
+
+```bash
+docker build \
+  --build-arg MODEL_WEIGHTS_URL="https://<your-storage-url>/crop_sense_model.pth" \
+  -t cropsense:prod .
+
+docker run --rm -p 8000:8000 \
+  -v cropsense_data:/data \
+  -e DEBUG=false \
+  -e PERSIST_UPLOADS=false \
+  -e ALLOW_PUBLIC_HISTORY=false \
+  -e ALLOWED_ORIGINS="https://<your-domain>" \
+  -e TELEMETRY_API_KEY="<strong-random-key>" \
+  -e HISTORY_API_KEY="<strong-random-key>" \
+  cropsense:prod
+```
+
+The multi-stage `Dockerfile` keeps `MODEL_WEIGHTS_URL` strictly inside the builder stage so it never enters runtime image layers or environment metadata, installs CPU-only PyTorch wheels, runs as non-root `cropsense` (uid 1000), and runs one Uvicorn worker (`--workers 1`).
+
+## Render Deployment
+
+1. Host the verified `backend/crop_sense_model.pth` at a direct HTTPS URL.
+2. Push only the intended production files to GitHub.
+3. In Render: **New → Blueprint** and select this repository (`render.yaml`).
+4. Set `MODEL_WEIGHTS_URL` (HTTPS URL to checkpoint) and `ALLOWED_ORIGINS` (`https://<service>.onrender.com`) in Render environment settings.
+5. Verify the `/data` persistent disk (`cropsense-data`, 1 GB) is attached (requires Starter plan or higher).
+6. Probe after deploy: `/health` (`200`), `/app/home.html` (`200`), `/history` (`403` without key), `/telemetry/abstentions` (`403` without key), `/predict` with a valid leaf image (`200`) and >5 MB file (`413`).

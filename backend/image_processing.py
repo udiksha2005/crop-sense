@@ -10,9 +10,8 @@ def preprocess_image(image_bytes: bytes) -> bytes:
 
     Steps:
     1. Convert to RGB
-    2. Resize while maintaining aspect ratio
-    3. Pad image to 224x224
-    4. Return processed image as PNG bytes
+    2. Resize directly to 224x224 matching training pipeline
+    3. Return processed image as PNG bytes
     """
 
     try:
@@ -22,17 +21,8 @@ def preprocess_image(image_bytes: bytes) -> bytes:
         # Convert to RGB (important for model)
         image = image.convert("RGB")
 
-        # Maintain aspect ratio
-        image.thumbnail((TARGET_SIZE, TARGET_SIZE))
-
-        # Create white background
-        new_image = Image.new("RGB", (TARGET_SIZE, TARGET_SIZE), (255, 255, 255))
-
-        # Center the image
-        x = (TARGET_SIZE - image.width) // 2
-        y = (TARGET_SIZE - image.height) // 2
-
-        new_image.paste(image, (x, y))
+        # Direct 224x224 resize matching training pipeline (BILINEAR)
+        new_image = image.resize((TARGET_SIZE, TARGET_SIZE), Image.Resampling.BILINEAR)
 
         # Convert back to bytes
         buffer = io.BytesIO()

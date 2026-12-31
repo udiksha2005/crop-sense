@@ -1,0 +1,43 @@
+# Render Blueprint for CropSense (Single-worker Docker deployment with persistent SQLite disk)
+# NOTE: Set ALLOWED_ORIGINS and MODEL_WEIGHTS_URL in the Render dashboard before deploying.
+# Do NOT commit real secrets or model weights to Git.
+services:
+  - type: web
+    name: cropsense
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true
+    disk:
+      name: cropsense-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: DEBUG
+        value: "false"
+      - key: PORT
+        value: "8000"
+      - key: DATABASE_URL
+        value: sqlite:////data/cropsense_prod.db
+      - key: UPLOAD_DIRECTORY
+        value: /data/uploads
+      - key: PERSIST_UPLOADS
+        value: "false"
+      - key: ALLOW_PUBLIC_HISTORY
+        value: "false"
+      - key: CONFIDENCE_THRESHOLD
+        value: "60.0"
+      - key: MAX_UPLOAD_SIZE
+        value: "5242880"
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: MODEL_WEIGHTS_URL
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true
+      - key: TELEMETRY_API_KEY
+        generateValue: true
+      - key: HISTORY_API_KEY
+        generateValue: true

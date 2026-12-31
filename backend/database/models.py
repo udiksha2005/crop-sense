@@ -36,3 +36,19 @@ class Prediction(Base):
     status = Column(String, default="completed")
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+class AbstentionRecord(Base):
+    __tablename__ = "abstention_records"
+
+    id = Column(Uuid, primary_key=True, default=uuid.uuid4)
+    request_id = Column(String, nullable=True, index=True)
+    filename = Column(String, nullable=True)
+    status = Column(String, nullable=False)
+    reason = Column(String, nullable=False)
+    confidence = Column(Float, nullable=True)
+    top_candidate = Column(String, nullable=True)
+    exg_score = Column(Float, nullable=True)
+    exr_score = Column(Float, nullable=True)
+    foliar_hue_ratio = Column(Float, nullable=True)
+    rgb_std = Column(Float, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)

@@ -1,0 +1,25 @@
+# CropSense Production Dependencies (CPU-only PyTorch, pinned for reproducible builds)
+# ==============================================================================
+# NOTE: torch and torchvision use exact +cpu local version specifiers hosted ONLY
+# on https://download.pytorch.org/whl/cpu so pip cannot pull ~2 GB CUDA wheels.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.10.0+cpu
+torchvision==0.25.0+cpu
+
+# FastAPI Core Server
+fastapi==0.123.3
+starlette==0.50.0
+uvicorn[standard]==0.38.0
+python-multipart==0.0.20
+
+# Data Processing & Image Handling
+pillow==12.0.0
+numpy==2.4.2
+
+# Database & Environment Configuration
+sqlalchemy==2.0.46
+psycopg2-binary==2.9.12
+pydantic==2.12.5
+pydantic-settings==2.14.2
+python-dotenv==1.2.1
+requests==2.32.5

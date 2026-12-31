@@ -21,6 +21,25 @@ def get_history(db: Session, skip: int = 0, limit: int = 100):
         db.rollback()
         raise
 
+# Abstention Telemetry CRUD
+def create_abstention(db: Session, abstention: schemas.AbstentionCreate) -> models.AbstentionRecord:
+    db_record = models.AbstentionRecord(**abstention.model_dump())
+    try:
+        db.add(db_record)
+        db.commit()
+        db.refresh(db_record)
+        return db_record
+    except Exception:
+        db.rollback()
+        raise
+
+def get_abstentions(db: Session, skip: int = 0, limit: int = 100):
+    try:
+        return db.query(models.AbstentionRecord).order_by(models.AbstentionRecord.created_at.desc()).offset(skip).limit(limit).all()
+    except Exception:
+        db.rollback()
+        raise
+
 # Placeholders
 def create_user(db: Session):
     pass

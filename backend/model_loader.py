@@ -28,54 +28,92 @@ model.load_state_dict(
 model.to(device)
 model.eval()
 
-# Image transform
+# Image transform matching historical model training pipeline
 transform = transforms.Compose([
-    transforms.Resize(256),
-    transforms.CenterCrop(224),
+    transforms.Resize((224, 224)),
     transforms.ToTensor(),
-    transforms.Normalize(
-        mean=[0.485,0.456,0.406],
-        std=[0.229,0.224,0.225]
-    )
 ])
+# 26 Verified equivalent duplicate alias pairs in classes.json.
+# Both entries represent identical crop pathology conditions resulting from historical dataset merges.
+# Format: (alias_variant, canonical_representative)
+VERIFIED_EQUIVALENT_PAIRS = [
+    # Corn (4 pairs)
+    ("Corn___Common_Rust", "Corn__common_rust"),
+    ("Corn___Gray_Leaf_Spot", "Corn__gray_leaf_spot"),
+    ("Corn___Healthy", "Corn__healthy"),
+    ("Corn___Northern_Leaf_Blight", "Corn__northern_leaf_blight"),
+    # Pepper bell (2 pairs)
+    ("Pepper__bell___Bacterial_spot", "Pepper_bell__bacterial_spot"),
+    ("Pepper__bell___healthy", "Pepper_bell__healthy"),
+    # Potato (2 pairs)
+    ("Potato___Early_blight", "Potato__early_blight"),
+    ("Potato___Late_Blight", "Potato__late_blight"),
+    # Rice (4 pairs)
+    ("Rice___Brown_Spot", "Rice__brown_spot"),
+    ("Rice___Healthy", "Rice__healthy"),
+    ("Rice___Leaf_Blast", "Rice__leaf_blast"),
+    ("Rice___Neck_Blast", "Rice__neck_blast"),
+    # Sugarcane (2 pairs)
+    ("Sugarcane_Healthy", "Sugarcane__healthy"),
+    ("Sugarcane_Red_Rot", "Sugarcane__red_rot"),
+    # Tomato (9 pairs)
+    ("Tomato_Bacterial_spot", "Tomato__bacterial_spot"),
+    ("Tomato_Early_blight", "Tomato__early_blight"),
+    ("Tomato_Late_blight", "Tomato__late_blight"),
+    ("Tomato_Leaf_Mold", "Tomato__leaf_mold"),
+    ("Tomato_Septoria_leaf_spot", "Tomato__septoria_leaf_spot"),
+    ("Tomato_Spider_mites_Two_spotted_spider_mite", "Tomato__spider_mites_(two_spotted_spider_mite)"),
+    ("Tomato__Tomato_YellowLeaf__Curl_Virus", "Tomato__yellow_leaf_curl_virus"),
+    ("Tomato__Tomato_mosaic_virus", "Tomato__mosaic_virus"),
+    ("Tomato_healthy", "Tomato__healthy"),
+    # Wheat (3 pairs)
+    ("Wheat___Brown_Rust", "Wheat__brown_rust"),
+    ("Wheat___Healthy", "Wheat__healthy"),
+    ("Wheat___Yellow_Rust", "Wheat__yellow_rust"),
+]
+
+# Build canonical mapping: maps any alias to its canonical group representative
+ALIAS_TO_CANONICAL_MAP = {}
+for alias_a, canonical in VERIFIED_EQUIVALENT_PAIRS:
+    ALIAS_TO_CANONICAL_MAP[alias_a] = canonical
+    ALIAS_TO_CANONICAL_MAP[canonical] = canonical
+
+
 def predict_local(image_bytes: bytes):
     image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
     image = transform(image).unsqueeze(0).to(device)
 
     with torch.no_grad():
-        outputs1 = model(image)  # original image
-        outputs2 = model(torch.flip(image, dims=[3]))   # horizontal flip
-        outputs3 = model(torch.flip(image, dims=[2]))   # vertical flip
+        outputs = model(image)
 
-        outputs = (outputs1 + outputs2 + outputs3) / 3
+    probabilities = torch.softmax(outputs, dim=1)[0]
 
-    probabilities = torch.softmax(outputs, dim=1)
-    confidence, predicted = torch.max(probabilities, 1)
+    healthy_prob = 0.0
+    diseased_prob = 0.0
 
-    # Get top 3 predictions
-    top3_prob, top3_idx = torch.topk(probabilities, 3)
-
-    top_predictions = []
-
-    healthy_prob = 0
-    diseased_prob = 0
+    # Aggregate probabilities across equivalent duplicate alias classes
+    agg_probabilities = {}
 
     for i in range(len(classes)):
         label = classes[i]
-        prob = probabilities[0][i].item() * 100
+        prob = probabilities[i].item() * 100
 
         if "healthy" in label.lower():
             healthy_prob += prob
         else:
             diseased_prob += prob
 
-    for i in range(3):
-        label = classes[top3_idx[0][i].item()]
-        confidence = round(top3_prob[0][i].item() * 100, 2)
+        canonical_label = ALIAS_TO_CANONICAL_MAP.get(label, label)
+        agg_probabilities[canonical_label] = agg_probabilities.get(canonical_label, 0.0) + prob
 
+    # Sort unique semantic groups by aggregated probability descending
+    sorted_predictions = sorted(agg_probabilities.items(), key=lambda x: x[1], reverse=True)
+
+    top_predictions = []
+    for label, conf in sorted_predictions[:3]:
         top_predictions.append({
             "label": label,
-            "confidence": confidence
+            "confidence": round(conf, 2)
         })
 
     best_prediction = top_predictions[0]

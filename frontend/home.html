@@ -20,47 +20,114 @@
 
   <div class="container">
     <div class="card">
+      <!-- Language Selector -->
+      <div class="lang-bar">
+        <div class="lang-toggle-group" role="group" aria-label="Language selection / भाषा चुनें">
+          <button type="button" class="lang-btn active" id="langEnBtn" data-lang="en" aria-pressed="true" title="Switch to English">English</button>
+          <button type="button" class="lang-btn" id="langHiBtn" data-lang="hi" aria-pressed="false" title="हिंदी में बदलें">हिंदी</button>
+        </div>
+      </div>
+
       <!-- Header Section -->
       <div class="header">
         <h1 class="title">
           <span class="leaf-icon">🌿</span>
-          CropSense
+          <span id="appTitle">CropSense</span>
         </h1>
-        <p class="description">Upload a crop leaf image to get quick, AI-powered disease detection and solutions</p>
+        <p class="description" id="appDescription">Upload a crop leaf image for preliminary AI-powered disease screening</p>
+        <div class="history-privacy-banner" role="note" aria-label="Preliminary screening disclaimer" style="margin-top: 12px;">
+          <span class="banner-icon">⚠️</span>
+          <div class="banner-text" id="screeningBannerText">
+            <strong>Preliminary Screening Only:</strong> CropSense uses a 134-class image model and is not a definitive laboratory diagnosis. Field lighting, cluttered backgrounds, overlapping symptoms, and unseen crops or diseases may cause errors or abstentions. Always consult a qualified agronomist or extension officer before applying chemical treatments.
+          </div>
+        </div>
       </div>
 
-      <!-- Main Upload Button -->
-      <button class="main-upload-btn" id="openUploadOptions">
-        Upload Photo
-      </button>
+      <!-- Navigation Tabs -->
+      <nav class="nav-tabs" role="tablist" aria-label="Main Navigation">
+        <button id="navAnalysisBtn" class="nav-tab active" role="tab" aria-selected="true" aria-controls="analysisSection">
+          <span class="tab-icon">📸</span>
+          <span id="navAnalysisText">Leaf Analysis</span>
+        </button>
+        <button id="navHistoryBtn" class="nav-tab" role="tab" aria-selected="false" aria-controls="historySection">
+          <span class="tab-icon">📜</span>
+          <span id="navHistoryText">Prediction History</span>
+        </button>
+      </nav>
 
-      <!-- Upload Options -->
-      <div id="uploadOptions" class="upload-options">
-        <button class="option-btn" id="capturePhotoBtn">
-          <span class="icon">📷</span>
-          Capture Photo
+      <!-- Analysis Section (Active by default) -->
+      <div id="analysisSection" class="view-section active">
+        <!-- Main Upload Button -->
+        <button class="main-upload-btn" id="openUploadOptions">
+          <span id="uploadBtnText">Upload Photo</span>
         </button>
-        <button class="option-btn" id="chooseFileBtn">
-          <span class="icon">📁</span>
-          Choose File
+
+        <!-- Upload Options -->
+        <div id="uploadOptions" class="upload-options">
+          <button class="option-btn" id="capturePhotoBtn">
+            <span class="icon">📷</span>
+            <span id="capturePhotoText">Capture Photo</span>
+          </button>
+          <button class="option-btn" id="chooseFileBtn">
+            <span class="icon">📁</span>
+            <span id="chooseFileText">Choose File</span>
+          </button>
+        </div>
+
+        <!-- Hidden File Input -->
+        <input type="file" id="fileInput" accept="image/*" style="display:none" />
+
+        <!-- Camera Stream -->
+        <video id="cameraStream" autoplay playsinline></video>
+        <button id="takePhotoBtn" class="take-photo-btn">
+          <span id="takePhotoText">Take Photo</span>
         </button>
+
+        <!-- Preview Section -->
+        <div id="preview" class="preview"></div>
+
+        <!-- Analyse Button -->
+        <button id="analyseBtn" class="analyse-btn">
+          <span id="analyseBtnText">Analyse</span>
+        </button>
+
+        <!-- Result Section -->
+        <div id="result" class="result"></div>
       </div>
 
-      <!-- Hidden File Input -->
-      <input type="file" id="fileInput" accept="image/*" style="display:none" />
+      <!-- History Section -->
+      <div id="historySection" class="view-section" style="display: none;">
+        <div class="history-header">
+          <div class="history-title-row">
+            <h2 class="history-title">
+              <span class="history-icon">📜</span>
+              <span id="historyTitleText">Previous Predictions</span>
+            </h2>
+            <div class="history-actions">
+              <button id="refreshHistoryBtn" class="btn-history-action" title="Refresh history list" aria-label="Refresh history">
+                <span class="icon">🔄</span>
+                <span id="refreshHistoryText">Refresh</span>
+              </button>
+              <button id="backToAnalysisBtn" class="btn-history-action btn-return" title="Return to image analysis" aria-label="Back to analysis">
+                <span class="icon">←</span>
+                <span id="backToAnalysisText">Back to Analysis</span>
+              </button>
+            </div>
+          </div>
 
-      <!-- Camera Stream -->
-      <video id="cameraStream" autoplay playsinline></video>
-      <button id="takePhotoBtn" class="take-photo-btn">Take Photo</button>
+          <div class="history-privacy-banner" role="status">
+            <span class="banner-icon">ℹ️</span>
+            <div class="banner-text" id="historyPrivacyBannerText">
+              <strong>Shared Local System Log (SQLite):</strong> History records are stored locally on this system and shared across sessions. No individual user accounts, authentication, or private data isolation are active.
+            </div>
+          </div>
+        </div>
 
-      <!-- Preview Section -->
-      <div id="preview" class="preview"></div>
-
-      <!-- Analyse Button -->
-      <button id="analyseBtn" class="analyse-btn">Analyse</button>
-
-      <!-- Result Section -->
-      <div id="result" class="result"></div>
+        <!-- Dynamic History Content Container -->
+        <div id="historyContent" class="history-content">
+          <!-- Populated by JavaScript -->
+        </div>
+      </div>
     </div>
   </div>
 
