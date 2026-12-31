@@ -107,6 +107,7 @@ const I18N = {
     guideRejectTitle: "🚫 Why Some Images May Be Rejected",
     guideRejectItemsHtml: "<li><strong>Human faces &amp; selfies:</strong> Rejected by skin-tone and framing checks to prevent false disease diagnoses on portraits.</li><li><strong>Flowers &amp; fruits:</strong> Non-leaf produce and blossoms lack expected leaf color/structure or fall outside leaf screening rules (even though some legacy classes mention produce states).</li><li><strong>Blank, blurry, or unsupported images:</strong> Low-contrast, noisy, corrupt, oversized (&gt; 5 MB), or non-plant objects and crops not listed above cannot be reliably screened.</li>",
     uploadBtnText: "Upload Photo",
+    uploadHintText: "Use a clear, well-lit photo of a single crop leaf (JPG, PNG, max 5 MB).",
     capturePhotoText: "Capture Photo",
     chooseFileText: "Choose File",
     takePhotoText: "Take Photo",
@@ -160,6 +161,7 @@ const I18N = {
     guideRejectTitle: "🚫 कुछ तस्वीरें क्यों अस्वीकार हो सकती हैं",
     guideRejectItemsHtml: "<li><strong>मानव चेहरे और सेल्फी:</strong> गलत रोग निदान रोकने के लिए त्वचा-रंग और फ्रेमिंग जांच द्वारा अस्वीकार किए जाते हैं।</li><li><strong>फूल और फल:</strong> गैर-पत्ती उत्पाद और फूल पत्ती रंग/संरचना नियमों से मेल नहीं खाते (भले ही कुछ पुराने लेबल उत्पाद अवस्थाओं का उल्लेख करते हों)।</li><li><strong>खाली, धुंधली या असमर्थित छवियां:</strong> कम कंट्रास्ट, शोरयुक्त, खराब, बड़ी (&gt; 5 MB), गैर-पौधा वस्तुएं या ऊपर सूचीबद्ध न की गई फसलों की विश्वसनीय जांच संभव नहीं है।</li>",
     uploadBtnText: "तस्वीर अपलोड करें",
+    uploadHintText: "एक फसल की पत्ती की साफ, अच्छी रोशनी वाली तस्वीर उपयोग करें (JPG, PNG, अधिकतम 5 MB)।",
     capturePhotoText: "फोटो खींचें",
     chooseFileText: "फ़ाइल चुनें",
     takePhotoText: "तस्वीर लें",
@@ -362,6 +364,9 @@ function updateStaticText(lang = currentLang) {
 
   const uploadBtnText = document.getElementById("uploadBtnText");
   if (uploadBtnText) uploadBtnText.textContent = dict.uploadBtnText;
+
+  const uploadHintText = document.getElementById("uploadHintText");
+  if (uploadHintText && dict.uploadHintText) uploadHintText.textContent = dict.uploadHintText;
 
   const capturePhotoText = document.getElementById("capturePhotoText");
   if (capturePhotoText) capturePhotoText.textContent = dict.capturePhotoText;

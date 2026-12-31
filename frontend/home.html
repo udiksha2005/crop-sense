@@ -78,39 +78,46 @@
         <section id="analysisSection" class="view-section active" role="tabpanel" aria-labelledby="navAnalysisBtn">
           <div class="analysis-layout">
             <div class="analysis-controls">
-              <!-- Main Upload Button -->
-              <button type="button" class="main-upload-btn" id="openUploadOptions">
-                <span id="uploadBtnText">Upload Photo</span>
-              </button>
+              <div class="upload-panel">
+                <div class="upload-panel-icon" aria-hidden="true">🍃</div>
+                <p class="upload-panel-hint" id="uploadHintText">
+                  Use a clear, well-lit photo of a single crop leaf (JPG, PNG, max 5 MB).
+                </p>
 
-              <!-- Upload Options -->
-              <div id="uploadOptions" class="upload-options">
-                <button type="button" class="option-btn" id="capturePhotoBtn">
-                  <span class="icon" aria-hidden="true">📷</span>
-                  <span id="capturePhotoText">Capture Photo</span>
+                <!-- Main Upload Button -->
+                <button type="button" class="main-upload-btn" id="openUploadOptions">
+                  <span id="uploadBtnText">Upload Photo</span>
                 </button>
-                <button type="button" class="option-btn" id="chooseFileBtn">
-                  <span class="icon" aria-hidden="true">📁</span>
-                  <span id="chooseFileText">Choose File</span>
+
+                <!-- Upload Options -->
+                <div id="uploadOptions" class="upload-options">
+                  <button type="button" class="option-btn" id="capturePhotoBtn">
+                    <span class="icon" aria-hidden="true">📷</span>
+                    <span id="capturePhotoText">Capture Photo</span>
+                  </button>
+                  <button type="button" class="option-btn" id="chooseFileBtn">
+                    <span class="icon" aria-hidden="true">📁</span>
+                    <span id="chooseFileText">Choose File</span>
+                  </button>
+                </div>
+
+                <!-- Hidden File Input -->
+                <input type="file" id="fileInput" accept="image/*" style="display:none" />
+
+                <!-- Camera Stream -->
+                <video id="cameraStream" autoplay playsinline muted></video>
+                <button type="button" id="takePhotoBtn" class="take-photo-btn">
+                  <span id="takePhotoText">Take Photo</span>
+                </button>
+
+                <!-- Preview Section -->
+                <div id="preview" class="preview"></div>
+
+                <!-- Analyse Button -->
+                <button type="button" id="analyseBtn" class="analyse-btn">
+                  <span id="analyseBtnText">Analyse</span>
                 </button>
               </div>
-
-              <!-- Hidden File Input -->
-              <input type="file" id="fileInput" accept="image/*" style="display:none" />
-
-              <!-- Camera Stream -->
-              <video id="cameraStream" autoplay playsinline muted></video>
-              <button type="button" id="takePhotoBtn" class="take-photo-btn">
-                <span id="takePhotoText">Take Photo</span>
-              </button>
-
-              <!-- Preview Section -->
-              <div id="preview" class="preview"></div>
-
-              <!-- Analyse Button -->
-              <button type="button" id="analyseBtn" class="analyse-btn">
-                <span id="analyseBtnText">Analyse</span>
-              </button>
             </div>
 
             <!-- Result Section -->
