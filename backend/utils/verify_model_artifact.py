@@ -32,7 +32,8 @@ EXPECTED_FILES = {
     },
     "solutions": {
         "path": os.path.join(BASE_DIR, "solutions.json"),
-        "sha256": "5b3b69a2430273a814559a987a65ca7e5d6b4b4dffe9b894771770b047002d90",
+        # Canonical LF-normalized SHA-256 matching committed Git blob (cross-platform Windows/Linux)
+        "sha256": "9f44ce0075fb3aec9e8b82be2e710188b119d12c43638670c95a0db86098fc3f",
     },
 }
 
@@ -43,6 +44,13 @@ def compute_sha256(filepath: str) -> str:
         while chunk := f.read(65536):
             h.update(chunk)
     return h.hexdigest()
+
+
+def compute_text_sha256(filepath: str) -> str:
+    """Compute SHA-256 for UTF-8 text artifacts with CRLF normalized to canonical LF."""
+    with open(filepath, "rb") as f:
+        data = f.read().replace(b"\r\n", b"\n")
+    return hashlib.sha256(data).hexdigest()
 
 
 def verify_artifacts() -> bool:
@@ -62,7 +70,7 @@ def verify_artifacts() -> bool:
     if len(classes) != EXPECTED_FILES["classes"]["expected_count"]:
         print(f"[FAIL] Unexpected classes count: {len(classes)} (expected {EXPECTED_FILES['classes']['expected_count']})")
         return False
-    classes_hash = compute_sha256(classes_path)
+    classes_hash = compute_text_sha256(classes_path)
     if classes_hash != EXPECTED_FILES["classes"]["sha256"]:
         print(f"[FAIL] classes.json SHA256 mismatch.\n  Actual:   {classes_hash}\n  Expected: {EXPECTED_FILES['classes']['sha256']}")
         return False
@@ -76,7 +84,7 @@ def verify_artifacts() -> bool:
 
     with open(solutions_path, "r", encoding="utf-8") as f:
         solutions = json.load(f)
-    solutions_hash = compute_sha256(solutions_path)
+    solutions_hash = compute_text_sha256(solutions_path)
     if solutions_hash != EXPECTED_FILES["solutions"]["sha256"]:
         print(f"[FAIL] solutions.json SHA256 mismatch.\n  Actual:   {solutions_hash}\n  Expected: {EXPECTED_FILES['solutions']['sha256']}")
         return False
