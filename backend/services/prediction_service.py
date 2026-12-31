@@ -110,10 +110,7 @@ async def process_prediction(file: UploadFile, db: Session, request_id: Optional
                 "health_status": "Unknown",
                 "disease": "Not detected",
                 "confidence": 0.0,
-                "solution": (
-                    "⚠️ Input image does not appear to contain crop leaf foliage. "
-                    "For an accurate diagnosis, please upload a clear, focused photograph of a single crop leaf taken in bright natural daylight."
-                ),
+                "solution": "Please upload a clear image of a crop leaf.",
                 "structured_guidance": None,
                 "top_predictions": [],
                 "healthy_probability": 0.0,

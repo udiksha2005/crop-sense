@@ -2,28 +2,29 @@
 CropSense Input Suitability and Leaf Pre-Validation Module
 =========================================================
 
-Provides lightweight, conservative pre-flight checks on image bytes prior
-to classification.
+Provides lightweight, memory-safe pre-flight checks on image bytes prior
+to MobileNetV2 classification.
 
-Distinguishes between:
-1. Clearly invalid files or unsupported formats (empty, non-image, unhandled formats).
-2. Unreadable or severely degraded images (corrupted decode, degenerate dimensions,
-   extreme aspect ratios, uniform/blank textures).
-3. Images that are probably not suitable leaf photographs (non-vegetative scenes,
-   urban objects, bare soil/rotting produce lacking foliar chromaticity).
-4. Images suitable for attempting disease classification.
+Designed for Render's 512 MB RAM ceiling using only Pillow and NumPy on a
+downsampled 256px analysis copy (no OpenCV/MediaPipe dependency).
 
-Note on Limitations:
-This heuristic validation does NOT constitute a full deep-learning leaf detector or
-semantic segmentation model. It is a conservative pre-filtering safeguard to prevent
-blatantly out-of-domain and non-foliar inputs from triggering unwarranted disease
-diagnoses and pesticide recommendations.
+Checks:
+1. Format validation and full decode integrity (empty, unsupported, corrupt).
+2. Resolution, extreme aspect ratio, low-texture/blank, and synthetic noise checks.
+3. True green foliar chromaticity (HSV green leaf hue + Excess Green, preventing
+   warm beige walls, yellow indoor lighting, skin tones, bark, and non-green
+   produce from passing via positive whole-image ExG alone).
+4. Cross-tone YCbCr + HSV human skin dominance and center-framing checks to
+   reject human faces/selfies (including outdoor selfies in front of foliage).
 """
 
 from typing import Dict, Any
 import io
 from PIL import Image
 import numpy as np
+
+CLEAR_LEAF_MESSAGE = "Please upload a clear image of a crop leaf."
+ANALYSIS_MAX_SIDE = 256
 
 
 class ImageSuitabilityStatus:
@@ -34,6 +35,84 @@ class ImageSuitabilityStatus:
     NON_FOLIAR = "non_foliar"
 
 
+def _compute_skin_and_foliar_metrics(arr: np.ndarray) -> Dict[str, Any]:
+    """Compute cross-tone YCbCr/HSV skin and foliar spatial metrics on a small RGB float32 array."""
+    r, g, b = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
+    total = r + g + b + 1e-6
+    g_ratio = float((g / total).mean())
+    exg = float((2.0 * g - r - b).mean())
+    exr = float((1.4 * r - g).mean())
+
+    # HSV channels
+    rn, gn, bn = r / 255.0, g / 255.0, b / 255.0
+    cmax = np.maximum(np.maximum(rn, gn), bn)
+    cmin = np.minimum(np.minimum(rn, gn), bn)
+    delta = cmax - cmin
+
+    hue = np.zeros_like(cmax)
+    mask_r = (cmax == rn) & (delta > 1e-5)
+    mask_g = (cmax == gn) & (delta > 1e-5)
+    mask_b = (cmax == bn) & (delta > 1e-5)
+    hue[mask_r] = (60.0 * ((gn[mask_r] - bn[mask_r]) / delta[mask_r]) + 360.0) % 360.0
+    hue[mask_g] = (60.0 * ((bn[mask_g] - rn[mask_g]) / delta[mask_g]) + 120.0) % 360.0
+    hue[mask_b] = (60.0 * ((rn[mask_b] - gn[mask_b]) / delta[mask_b]) + 240.0) % 360.0
+
+    sat = np.where(cmax > 1e-5, delta / (cmax + 1e-6), 0.0)
+    mean_saturation = float(sat.mean())
+    mean_value = float(cmax.mean())
+
+    # Legacy broad foliar hue metric (kept in metadata for telemetry compatibility)
+    foliar_hue_mask = (hue >= 35.0) & (hue <= 150.0) & (delta > 0.1) & (cmax > 0.15)
+    foliar_hue_ratio = float(foliar_hue_mask.mean())
+
+    # Strict true green leaf mask: excludes warm beige walls, yellow indoor lighting, skin, and bark
+    green_mask = (hue >= 45.0) & (hue <= 165.0) & (sat > 0.14) & (cmax > 0.12) & (g > r)
+    green_ratio = float(green_mask.mean())
+
+    # Cross-tone human skin mask (BT.601 YCbCr locus with chrominance saturation guard
+    # to avoid flagging neutral gray/taupe studio backgrounds as skin)
+    y = 0.299 * r + 0.587 * g + 0.114 * b
+    cb = 128.0 - 0.168736 * r - 0.331264 * g + 0.5 * b
+    cr = 128.0 + 0.5 * r - 0.418688 * g - 0.081312 * b
+    skin_mask = (
+        (y > 35.0)
+        & (cb >= 77.0)
+        & (cb <= 127.0)
+        & (cr >= 133.0)
+        & (cr <= 173.0)
+        & (sat >= 0.18)
+        & ((r - b) >= 15.0)
+    )
+    skin_ratio = float(skin_mask.mean())
+
+    # Spatial framing: center 60%x60% box vs surrounding border
+    h, w = arr.shape[:2]
+    y0, y1 = int(h * 0.2), max(int(h * 0.2) + 1, int(h * 0.8))
+    x0, x1 = int(w * 0.2), max(int(w * 0.2) + 1, int(w * 0.8))
+
+    center_mask = np.zeros((h, w), dtype=bool)
+    center_mask[y0:y1, x0:x1] = True
+    border_mask = ~center_mask
+
+    center_green_ratio = float(green_mask[center_mask].mean())
+    border_green_ratio = float(green_mask[border_mask].mean()) if border_mask.any() else 0.0
+    center_skin_ratio = float(skin_mask[center_mask].mean())
+
+    return {
+        "exg": round(exg, 2),
+        "exr": round(exr, 2),
+        "g_ratio": round(g_ratio, 3),
+        "foliar_hue_ratio": round(foliar_hue_ratio, 3),
+        "green_ratio": round(green_ratio, 3),
+        "center_green_ratio": round(center_green_ratio, 3),
+        "border_green_ratio": round(border_green_ratio, 3),
+        "skin_ratio": round(skin_ratio, 3),
+        "center_skin_ratio": round(center_skin_ratio, 3),
+        "mean_saturation": round(mean_saturation, 3),
+        "mean_value": round(mean_value, 3),
+    }
+
+
 def validate_image_suitability(image_bytes: bytes) -> Dict[str, Any]:
     """
     Evaluate an uploaded image's suitability for foliar crop disease classification.
@@ -42,7 +121,7 @@ def validate_image_suitability(image_bytes: bytes) -> Dict[str, Any]:
     - is_suitable: bool
     - status: str (from ImageSuitabilityStatus)
     - reason: str (human-readable explanation)
-    - metadata: dict of visual metrics (dimensions, std, chromaticity)
+    - metadata: dict of visual metrics
     """
     if not image_bytes or len(image_bytes) == 0:
         return {
@@ -69,8 +148,9 @@ def validate_image_suitability(image_bytes: bytes) -> Dict[str, Any]:
         # Verify complete image can be read (catches truncated/corrupted bytes)
         img.verify()
 
-        # Re-open after verify() (verify can invalidate the PIL image object)
+        # Re-open after verify() and record original dimensions
         img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+        w, h = img.size
     except Exception as e:
         return {
             "is_suitable": False,
@@ -79,14 +159,12 @@ def validate_image_suitability(image_bytes: bytes) -> Dict[str, Any]:
             "metadata": {}
         }
 
-    w, h = img.size
-
     # 2. Geometry & Degeneracy Checks
     if w < 32 or h < 32:
         return {
             "is_suitable": False,
             "status": ImageSuitabilityStatus.DEGRADED_OR_BLANK,
-            "reason": f"Image resolution ({w}x{h}) is too low for disease identification. Minimum size is 32x32 pixels.",
+            "reason": CLEAR_LEAF_MESSAGE,
             "metadata": {"width": w, "height": h}
         }
 
@@ -95,22 +173,25 @@ def validate_image_suitability(image_bytes: bytes) -> Dict[str, Any]:
         return {
             "is_suitable": False,
             "status": ImageSuitabilityStatus.DEGRADED_OR_BLANK,
-            "reason": f"Image has an extreme aspect ratio ({w}x{h}) and cannot be reliably analyzed.",
+            "reason": CLEAR_LEAF_MESSAGE,
             "metadata": {"width": w, "height": h, "aspect_ratio": round(aspect_ratio, 2)}
         }
 
-    # 3. Statistical Variance Check (Catches blank, synthetic solid, or zero-contrast inputs)
-    arr = np.array(img, dtype=np.float32)
+    # Downsample BEFORE float32 NumPy conversion so even large phone photos stay <2 MB RAM
+    img.thumbnail((ANALYSIS_MAX_SIDE, ANALYSIS_MAX_SIDE), Image.Resampling.BILINEAR)
+    arr = np.asarray(img, dtype=np.float32)
+
+    # 3. Statistical Variance Check (blank, solid color, zero-contrast inputs)
     rgb_std = float(arr.std(axis=(0, 1)).mean())
     if rgb_std < 8.0:
         return {
             "is_suitable": False,
             "status": ImageSuitabilityStatus.DEGRADED_OR_BLANK,
-            "reason": "Image has insufficient visual texture or appears to be a blank or solid color.",
+            "reason": CLEAR_LEAF_MESSAGE,
             "metadata": {"width": w, "height": h, "rgb_std": round(rgb_std, 2)}
         }
 
-    # 3b. High-Frequency Noise Check (catches synthetic noise / digital static)
+    # 3b. High-Frequency Noise Check (synthetic noise / digital static)
     diff_h = float(np.abs(arr[:, 1:, :] - arr[:, :-1, :]).mean())
     diff_v = float(np.abs(arr[1:, :, :] - arr[:-1, :, :]).mean())
     noise_ratio = (diff_h + diff_v) / (2.0 * rgb_std + 1e-6)
@@ -118,7 +199,7 @@ def validate_image_suitability(image_bytes: bytes) -> Dict[str, Any]:
         return {
             "is_suitable": False,
             "status": ImageSuitabilityStatus.DEGRADED_OR_BLANK,
-            "reason": "Image has excessive high-frequency noise or appears to be synthetic digital static.",
+            "reason": CLEAR_LEAF_MESSAGE,
             "metadata": {
                 "width": w,
                 "height": h,
@@ -127,80 +208,68 @@ def validate_image_suitability(image_bytes: bytes) -> Dict[str, Any]:
             }
         }
 
-    # 4. Foliar Chromaticity & Spectral Features
-    # Green leaves (even diseased leaves with chlorosis/necrosis) exhibit characteristic positive excess green
-    # (ExG = 2G - R - B > 0). Non-foliar scenes, urban scenes, human clothing/skin, dark soil, rotten produce,
-    # and rubber equipment lacking dominant green foliage have ExG <= 0 or degraded green ratios.
-    # Note on Remaining Limitations:
-    # Color metrics alone (ExG, ExR, HSV) do NOT guarantee botanical leaf identity or solve semantic segmentation.
-    # Green non-crop objects (weeds, green fruits, green lawn) share foliar chromaticity.
-    # Downstream fail-closed chemical gating ensures chemical advice is never unlocked unless all strict criteria pass.
-    r, g, b = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
-    total = r + g + b + 1e-6
-    g_ratio = float((g / total).mean())
-    exg = float((2 * g - r - b).mean())
-    # Agronomic Excess Red index (ExR = 1.4*R - G)
-    exr = float((1.4 * r - g).mean())
+    # 4. Foliar Chromaticity + Cross-Tone Human Skin / Face Rejection
+    metrics = _compute_skin_and_foliar_metrics(arr)
+    metadata = {
+        "width": w,
+        "height": h,
+        "rgb_std": round(rgb_std, 2),
+        "noise_ratio": round(noise_ratio, 2),
+        **metrics,
+    }
 
-    # Complementary HSV foliar metrics (subsampled to ~256x256 for sub-5ms performance)
-    sy = max(1, arr.shape[0] // 256)
-    sx = max(1, arr.shape[1] // 256)
-    sub = arr[::sy, ::sx, :]
-    r_n, g_n, b_n = sub[:, :, 0] / 255.0, sub[:, :, 1] / 255.0, sub[:, :, 2] / 255.0
-    cmax = np.maximum(np.maximum(r_n, g_n), b_n)
-    cmin = np.minimum(np.minimum(r_n, g_n), b_n)
-    delta = cmax - cmin
+    exg = metrics["exg"]
+    g_ratio = metrics["g_ratio"]
+    green_ratio = metrics["green_ratio"]
+    center_green = metrics["center_green_ratio"]
+    border_green = metrics["border_green_ratio"]
+    skin_ratio = metrics["skin_ratio"]
+    center_skin = metrics["center_skin_ratio"]
 
-    hue = np.zeros_like(cmax)
-    mask_r = (cmax == r_n) & (delta > 1e-5)
-    mask_g = (cmax == g_n) & (delta > 1e-5)
-    mask_b = (cmax == b_n) & (delta > 1e-5)
-    hue[mask_r] = (60 * ((g_n[mask_r] - b_n[mask_r]) / delta[mask_r]) + 360) % 360
-    hue[mask_g] = (60 * ((b_n[mask_g] - r_n[mask_g]) / delta[mask_g]) + 120) % 360
-    hue[mask_b] = (60 * ((r_n[mask_b] - g_n[mask_b]) / delta[mask_b]) + 240) % 360
+    # Rule A: Insufficient excess green overall
+    low_exg = exg <= 0.0 or (exg < 5.0 and g_ratio < 0.33)
 
-    # Foliar hue window: 35 to 150 degrees (yellow-green to rich foliage green)
-    foliar_hue_mask = (hue >= 35) & (hue <= 150) & (delta > 0.1) & (cmax > 0.15)
-    foliar_hue_ratio = float(foliar_hue_mask.mean())
-    mean_saturation = float(np.where(cmax > 0, delta / (cmax + 1e-6), 0).mean())
-    mean_value = float(cmax.mean())
+    # Rule B: Insufficient true foliar green pixels (blocks warm beige walls,
+    # indoor selfies, grayscale faces, corn ears, bananas, lemons, pears, bark, tools)
+    insufficient_foliage = green_ratio < 0.08 or center_green < 0.10
 
-    if exg <= 0.0 or (exg < 5.0 and g_ratio < 0.33):
+    # Rule C: Human face / skin-dominated image (blocks close-ups and outdoor selfies
+    # even when green trees, grass, or green clothing appear in the frame)
+    skin_dominated = (
+        (center_skin >= 0.25 and center_skin > center_green * 1.4)
+        or (skin_ratio >= 0.28 and green_ratio < 0.20)
+        or (center_skin >= 0.45 and center_green < 0.28 and center_skin > center_green * 1.9)
+    )
+
+    # Rule D: Non-foliar center framed by green background (shadowed/dark-lit selfie
+    # or indoor/outdoor object centered against plants/lawn)
+    green_framed_non_leaf = (
+        border_green > 0.25
+        and center_green < border_green * 0.45
+        and center_green < 0.20
+    )
+
+    if low_exg or insufficient_foliage or skin_dominated or green_framed_non_leaf:
+        if skin_dominated:
+            reject_tag = "possible_face_or_skin_dominated"
+        elif green_framed_non_leaf:
+            reject_tag = "non_foliar_center_with_green_background"
+        elif insufficient_foliage:
+            reject_tag = "insufficient_true_foliar_green"
+        else:
+            reject_tag = "low_excess_green"
+        metadata["rejection_rule"] = reject_tag
+
         return {
             "is_suitable": False,
             "status": ImageSuitabilityStatus.NON_FOLIAR,
-            "reason": (
-                "The uploaded image does not appear to contain crop leaf foliage. "
-                "Please photograph a single fresh crop leaf in natural daylight."
-            ),
-            "metadata": {
-                "width": w,
-                "height": h,
-                "rgb_std": round(rgb_std, 2),
-                "noise_ratio": round(noise_ratio, 2),
-                "exg": round(exg, 2),
-                "exr": round(exr, 2),
-                "g_ratio": round(g_ratio, 3),
-                "foliar_hue_ratio": round(foliar_hue_ratio, 3),
-                "mean_saturation": round(mean_saturation, 3),
-                "mean_value": round(mean_value, 3)
-            }
+            "reason": CLEAR_LEAF_MESSAGE,
+            "metadata": metadata,
         }
 
     return {
         "is_suitable": True,
         "status": ImageSuitabilityStatus.SUITABLE,
         "reason": "Image passed preliminary suitability checks.",
-        "metadata": {
-            "width": w,
-            "height": h,
-            "rgb_std": round(rgb_std, 2),
-            "noise_ratio": round(noise_ratio, 2),
-            "exg": round(exg, 2),
-            "exr": round(exr, 2),
-            "g_ratio": round(g_ratio, 3),
-            "foliar_hue_ratio": round(foliar_hue_ratio, 3),
-            "mean_saturation": round(mean_saturation, 3),
-            "mean_value": round(mean_value, 3)
-        }
+        "metadata": metadata,
     }
