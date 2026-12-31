@@ -7,6 +7,7 @@ from backend.database.connection import get_db
 from backend.database import schemas
 from backend.services.prediction_service import process_prediction
 from backend.services.database_service import get_prediction_history
+from backend.services.catalog_service import build_supported_crops_catalog
 from backend.core.exceptions import InvalidImageError
 from backend.core.security import verify_telemetry_access, verify_history_access
 from backend.config.config import get_settings
@@ -16,6 +17,12 @@ settings = get_settings()
 router = APIRouter()
 
 ALLOWED_TYPES = ["image/jpeg", "image/png", "image/jpg"]
+
+@router.get("/supported-crops")
+def get_supported_crops():
+    """Return the exact supported crops, canonical conditions, and merged alias groups."""
+    return build_supported_crops_catalog()
+
 
 @router.get("/health")
 def health_check(db: Session = Depends(get_db)):

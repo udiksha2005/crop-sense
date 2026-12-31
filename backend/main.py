@@ -9,6 +9,7 @@ from backend.database.connection import get_db, engine, Base
 from backend.database import schemas
 from backend.services.prediction_service import process_prediction
 from backend.services.database_service import get_prediction_history
+from backend.services.catalog_service import build_supported_crops_catalog
 from backend.api.v1.router import router as api_v1_router
 from backend.core.exceptions import InvalidImageError
 from backend.core.security import verify_telemetry_access, verify_history_access
@@ -100,6 +101,12 @@ def home():
         "status": "Crop Sense Backend Running",
         "app_url": "/app/home.html"
     }
+
+@app.get("/supported-crops")
+def get_supported_crops():
+    """Return the exact supported crops, canonical conditions, and merged alias groups."""
+    return build_supported_crops_catalog()
+
 
 @app.get("/health")
 def health_check(db: Session = Depends(get_db)):

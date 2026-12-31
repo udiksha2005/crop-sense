@@ -49,6 +49,10 @@
           <span class="tab-icon">📸</span>
           <span id="navAnalysisText">Leaf Analysis</span>
         </button>
+        <button id="navSupportedBtn" class="nav-tab" role="tab" aria-selected="false" aria-controls="supportedSection">
+          <span class="tab-icon">🌾</span>
+          <span id="navSupportedText">Supported Crops</span>
+        </button>
         <button id="navHistoryBtn" class="nav-tab" role="tab" aria-selected="false" aria-controls="historySection">
           <span class="tab-icon">📜</span>
           <span id="navHistoryText">Prediction History</span>
@@ -93,6 +97,69 @@
 
         <!-- Result Section -->
         <div id="result" class="result"></div>
+      </div>
+
+      <!-- Supported Crops & Diseases Section -->
+      <div id="supportedSection" class="view-section" style="display: none;">
+        <div class="history-header">
+          <div class="history-title-row">
+            <h2 class="history-title">
+              <span class="history-icon">🌾</span>
+              <span id="supportedTitleText">Supported Crops &amp; Diseases</span>
+            </h2>
+            <button id="backFromSupportedBtn" class="btn-history-action btn-return" title="Return to image analysis" aria-label="Back to analysis">
+              <span class="icon">←</span>
+              <span id="backFromSupportedText">Back to Analysis</span>
+            </button>
+          </div>
+          <p class="supported-subtitle" id="supportedSubtitleText">
+            Generated directly from the active 134-class model label map with verified duplicate aliases merged.
+          </p>
+        </div>
+
+        <!-- Summary Metrics -->
+        <div id="supportedStats" class="supported-stats" role="status" aria-live="polite"></div>
+
+        <!-- Preliminary Screening Disclaimer -->
+        <div class="history-privacy-banner supported-disclaimer" role="note" id="supportedDisclaimerBox">
+          <span class="banner-icon">⚠️</span>
+          <div class="banner-text" id="supportedDisclaimerText">
+            <strong>Preliminary Screening Only:</strong> CropSense covers only the crops and conditions listed below and does not guarantee universal accuracy. Field lighting, cluttered backgrounds, overlapping symptoms, or unseen diseases may lead to errors or abstentions. Always verify with a qualified agronomist before applying treatment.
+          </div>
+        </div>
+
+        <!-- Search & Expand/Collapse Toolbar -->
+        <div class="supported-toolbar">
+          <input
+            type="search"
+            id="cropSearchInput"
+            class="crop-search-input"
+            placeholder="Search crop or disease (English / हिंदी)..."
+            aria-label="Search supported crops or diseases"
+          />
+          <button type="button" id="toggleAllCropsBtn" class="btn-history-action">
+            <span id="toggleAllCropsText">Expand All</span>
+          </button>
+        </div>
+
+        <!-- Dynamic Expandable Crop-Wise List -->
+        <div id="supportedCropsList" class="supported-crops-list"></div>
+
+        <!-- Suitable Leaf Guide & Rejection Reasons -->
+        <div class="supported-guide-card" id="supportedGuideCard">
+          <h3 class="guide-heading" id="guideSuitableTitle">✅ How to Capture a Suitable Leaf Image</h3>
+          <ul class="guide-list" id="guideSuitableList">
+            <li>Photograph a single crop leaf filling most of the frame in bright, natural daylight.</li>
+            <li>Keep symptoms in sharp focus; avoid motion blur, strong flash glare, or heavy shadows.</li>
+            <li>Use a clean, plain background whenever possible and avoid covering the leaf with hands.</li>
+          </ul>
+          <h3 class="guide-heading guide-heading-warn" id="guideRejectTitle">🚫 Why Some Images May Be Rejected</h3>
+          <ul class="guide-list" id="guideRejectList">
+            <li><strong>Human faces &amp; selfies:</strong> Rejected by skin-tone and framing checks to prevent false disease diagnoses on portraits.</li>
+            <li><strong>Flowers &amp; fruits:</strong> Non-leaf produce and blossoms lack expected leaf color/structure or fall outside leaf screening rules (even though some legacy classes mention produce states).</li>
+            <li><strong>Blank, blurry, or unsupported images:</strong> Low-contrast, noisy, corrupt, oversized (&gt; 5 MB), or non-plant objects and crops not listed above cannot be reliably screened.</li>
+          </ul>
+        </div>
       </div>
 
       <!-- History Section -->

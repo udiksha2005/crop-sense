@@ -16,9 +16,16 @@ const takePhotoBtn = typeof document !== "undefined" ? document.getElementById("
 
 // History & Navigation DOM Elements
 const navAnalysisBtn = typeof document !== "undefined" ? document.getElementById("navAnalysisBtn") : null;
+const navSupportedBtn = typeof document !== "undefined" ? document.getElementById("navSupportedBtn") : null;
 const navHistoryBtn = typeof document !== "undefined" ? document.getElementById("navHistoryBtn") : null;
 const analysisSection = typeof document !== "undefined" ? document.getElementById("analysisSection") : null;
+const supportedSection = typeof document !== "undefined" ? document.getElementById("supportedSection") : null;
 const historySection = typeof document !== "undefined" ? document.getElementById("historySection") : null;
+const backFromSupportedBtn = typeof document !== "undefined" ? document.getElementById("backFromSupportedBtn") : null;
+const supportedStats = typeof document !== "undefined" ? document.getElementById("supportedStats") : null;
+const supportedCropsList = typeof document !== "undefined" ? document.getElementById("supportedCropsList") : null;
+const cropSearchInput = typeof document !== "undefined" ? document.getElementById("cropSearchInput") : null;
+const toggleAllCropsBtn = typeof document !== "undefined" ? document.getElementById("toggleAllCropsBtn") : null;
 const refreshHistoryBtn = typeof document !== "undefined" ? document.getElementById("refreshHistoryBtn") : null;
 const backToAnalysisBtn = typeof document !== "undefined" ? document.getElementById("backToAnalysisBtn") : null;
 const historyContent = typeof document !== "undefined" ? document.getElementById("historyContent") : null;
@@ -61,6 +68,9 @@ let stream = null;
 let currentLang = "en";
 let lastPredictionData = null;
 let lastHistoryData = null;
+let lastCatalogData = null;
+let supportedSearchQuery = "";
+let supportedExpandAll = false;
 
 
 // ---------------- TRANSLATION DICTIONARIES ----------------
@@ -71,7 +81,30 @@ const I18N = {
     appDescription: "Upload a crop leaf image for preliminary AI-powered disease screening",
     screeningBannerHtml: "<strong>Preliminary Screening Only:</strong> CropSense uses a 134-class image model and is not a definitive laboratory diagnosis. Field lighting, cluttered backgrounds, overlapping symptoms, and unseen crops or diseases may cause errors or abstentions. Always consult a qualified agronomist or extension officer before applying chemical treatments.",
     navAnalysisText: "Leaf Analysis",
+    navSupportedText: "Supported Crops",
     navHistoryText: "Prediction History",
+    supportedTitleText: "Supported Crops & Diseases",
+    supportedSubtitleText: "Generated directly from the active 134-class model label map with verified duplicate aliases merged.",
+    supportedDisclaimerHtml: "<strong>Preliminary Screening Only:</strong> CropSense covers only the crops and conditions listed below and does not guarantee universal accuracy. Field lighting, cluttered backgrounds, overlapping symptoms, or unseen diseases may lead to errors or abstentions. Always verify with a qualified agronomist before applying treatment.",
+    cropSearchPlaceholder: "Search crop or disease (English / हिंदी)...",
+    expandAllCrops: "Expand All",
+    collapseAllCrops: "Collapse All",
+    loadingCatalog: "Loading supported crops and diseases…",
+    unableCatalogTitle: "Unable to Load Supported Crops",
+    noMatchingCrops: "No matching crops or diseases found.",
+    statCrops: "Supported Crops",
+    statCanonical: "Canonical Classes",
+    statRaw: "Raw Model Classes",
+    statAliases: "Merged Alias Pairs",
+    aliasMergedLabel: "Merged duplicate alias:",
+    healthyTag: "Healthy",
+    rottenTag: "Produce (Rotten)",
+    diseaseTag: "Disease / Pest",
+    conditionsCountSuffix: "conditions",
+    guideSuitableTitle: "✅ How to Capture a Suitable Leaf Image",
+    guideSuitableItemsHtml: "<li>Photograph a single crop leaf filling most of the frame in bright, natural daylight.</li><li>Keep symptoms in sharp focus; avoid motion blur, strong flash glare, or heavy shadows.</li><li>Use a clean, plain background whenever possible and avoid covering the leaf with hands.</li>",
+    guideRejectTitle: "🚫 Why Some Images May Be Rejected",
+    guideRejectItemsHtml: "<li><strong>Human faces &amp; selfies:</strong> Rejected by skin-tone and framing checks to prevent false disease diagnoses on portraits.</li><li><strong>Flowers &amp; fruits:</strong> Non-leaf produce and blossoms lack expected leaf color/structure or fall outside leaf screening rules (even though some legacy classes mention produce states).</li><li><strong>Blank, blurry, or unsupported images:</strong> Low-contrast, noisy, corrupt, oversized (&gt; 5 MB), or non-plant objects and crops not listed above cannot be reliably screened.</li>",
     uploadBtnText: "Upload Photo",
     capturePhotoText: "Capture Photo",
     chooseFileText: "Choose File",
@@ -100,7 +133,30 @@ const I18N = {
     appDescription: "प्रारंभिक एआई-संचालित रोग जांच के लिए फसल की पत्ती की तस्वीर अपलोड करें",
     screeningBannerHtml: "<strong>केवल प्रारंभिक जांच (Preliminary Screening):</strong> CropSense 134-श्रेणी के इमेज मॉडल का उपयोग करता है और यह अंतिम प्रयोगशाला निदान नहीं है। रोशनी, खेत की पृष्ठभूमि, मिलते-जुलते लक्षण और अपरिचित फसल/रोग गलत परिणाम या अस्वीकृति का कारण बन सकते हैं। रासायनिक उपचार से पहले कृषि विशेषज्ञ से पुष्टि करें।",
     navAnalysisText: "पत्ती विश्लेषण",
+    navSupportedText: "समर्थित फसलें",
     navHistoryText: "पूर्वानुमान इतिहास",
+    supportedTitleText: "समर्थित फसलें और रोग",
+    supportedSubtitleText: "सक्रिय 134-श्रेणी मॉडल लेबल मैप से सीधे तैयार, सत्यापित डुप्लिकेट उपनामों (aliases) को मिलाकर।",
+    supportedDisclaimerHtml: "<strong>केवल प्रारंभिक जांच (Preliminary Screening):</strong> CropSense केवल नीचे सूचीबद्ध फसलों और स्थितियों को कवर करता है और सभी परिस्थितियों में सटीकता की गारंटी नहीं देता। रोशनी, खेत की पृष्ठभूमि, मिलते-जुलते लक्षण या अपरिचित रोग गलत परिणाम या अस्वीकृति का कारण बन सकते हैं। उपचार से पहले कृषि विशेषज्ञ से पुष्टि करें।",
+    cropSearchPlaceholder: "फसल या रोग खोजें (English / हिंदी)...",
+    expandAllCrops: "सभी खोलें",
+    collapseAllCrops: "सभी बंद करें",
+    loadingCatalog: "समर्थित फसलें और रोग लोड हो रहे हैं…",
+    unableCatalogTitle: "समर्थित फसलों की सूची लोड करने में असमर्थ",
+    noMatchingCrops: "कोई मिलती-जुलती फसल या रोग नहीं मिला।",
+    statCrops: "समर्थित फसलें",
+    statCanonical: "मानक (Canonical) श्रेणियां",
+    statRaw: "मूल (Raw) मॉडल श्रेणियां",
+    statAliases: "विलय किए गए डुप्लिकेट जोड़े",
+    aliasMergedLabel: "मिलाया गया डुप्लिकेट उपनाम:",
+    healthyTag: "स्वस्थ",
+    rottenTag: "सड़ा हुआ उत्पाद",
+    diseaseTag: "रोग / कीट",
+    conditionsCountSuffix: "स्थितियां",
+    guideSuitableTitle: "✅ उपयुक्त पत्ती की तस्वीर कैसे लें",
+    guideSuitableItemsHtml: "<li>तेज प्राकृतिक दिन के उजाले में फ्रेम के अधिकांश हिस्से में एक फसल की पत्ती की तस्वीर लें।</li><li>लक्षणों पर स्पष्ट फोकस रखें; धुंधलेपन, तेज फ्लैश चमक या गहरी परछाई से बचें।</li><li>संभव हो तो साफ पृष्ठभूमि रखें और पत्ती को हाथों से न ढकें।</li>",
+    guideRejectTitle: "🚫 कुछ तस्वीरें क्यों अस्वीकार हो सकती हैं",
+    guideRejectItemsHtml: "<li><strong>मानव चेहरे और सेल्फी:</strong> गलत रोग निदान रोकने के लिए त्वचा-रंग और फ्रेमिंग जांच द्वारा अस्वीकार किए जाते हैं।</li><li><strong>फूल और फल:</strong> गैर-पत्ती उत्पाद और फूल पत्ती रंग/संरचना नियमों से मेल नहीं खाते (भले ही कुछ पुराने लेबल उत्पाद अवस्थाओं का उल्लेख करते हों)।</li><li><strong>खाली, धुंधली या असमर्थित छवियां:</strong> कम कंट्रास्ट, शोरयुक्त, खराब, बड़ी (&gt; 5 MB), गैर-पौधा वस्तुएं या ऊपर सूचीबद्ध न की गई फसलों की विश्वसनीय जांच संभव नहीं है।</li>",
     uploadBtnText: "तस्वीर अपलोड करें",
     capturePhotoText: "फोटो खींचें",
     chooseFileText: "फ़ाइल चुनें",
@@ -296,6 +352,9 @@ function updateStaticText(lang = currentLang) {
   const navAnalysis = document.getElementById("navAnalysisText");
   if (navAnalysis) navAnalysis.textContent = dict.navAnalysisText;
 
+  const navSupported = document.getElementById("navSupportedText");
+  if (navSupported) navSupported.textContent = dict.navSupportedText;
+
   const navHistory = document.getElementById("navHistoryText");
   if (navHistory) navHistory.textContent = dict.navHistoryText;
 
@@ -328,6 +387,38 @@ function updateStaticText(lang = currentLang) {
 
   const screeningBannerText = document.getElementById("screeningBannerText");
   if (screeningBannerText && dict.screeningBannerHtml) screeningBannerText.innerHTML = dict.screeningBannerHtml;
+
+  const supportedTitleText = document.getElementById("supportedTitleText");
+  if (supportedTitleText && dict.supportedTitleText) supportedTitleText.textContent = dict.supportedTitleText;
+
+  const backFromSupportedText = document.getElementById("backFromSupportedText");
+  if (backFromSupportedText && dict.backToAnalysisText) backFromSupportedText.textContent = dict.backToAnalysisText;
+
+  const supportedSubtitleText = document.getElementById("supportedSubtitleText");
+  if (supportedSubtitleText && dict.supportedSubtitleText) supportedSubtitleText.textContent = dict.supportedSubtitleText;
+
+  const supportedDisclaimerText = document.getElementById("supportedDisclaimerText");
+  if (supportedDisclaimerText && dict.supportedDisclaimerHtml) supportedDisclaimerText.innerHTML = dict.supportedDisclaimerHtml;
+
+  const searchEl = document.getElementById("cropSearchInput");
+  if (searchEl && dict.cropSearchPlaceholder) searchEl.placeholder = dict.cropSearchPlaceholder;
+
+  const toggleAllText = document.getElementById("toggleAllCropsText");
+  if (toggleAllText) {
+    toggleAllText.textContent = supportedExpandAll ? dict.collapseAllCrops : dict.expandAllCrops;
+  }
+
+  const guideSuitableTitle = document.getElementById("guideSuitableTitle");
+  if (guideSuitableTitle && dict.guideSuitableTitle) guideSuitableTitle.textContent = dict.guideSuitableTitle;
+
+  const guideSuitableList = document.getElementById("guideSuitableList");
+  if (guideSuitableList && dict.guideSuitableItemsHtml) guideSuitableList.innerHTML = dict.guideSuitableItemsHtml;
+
+  const guideRejectTitle = document.getElementById("guideRejectTitle");
+  if (guideRejectTitle && dict.guideRejectTitle) guideRejectTitle.textContent = dict.guideRejectTitle;
+
+  const guideRejectList = document.getElementById("guideRejectList");
+  if (guideRejectList && dict.guideRejectItemsHtml) guideRejectList.innerHTML = dict.guideRejectItemsHtml;
 }
 
 /**
@@ -371,6 +462,11 @@ function setLanguage(lang) {
   // Re-render currently displayed history list if present
   if (lastHistoryData && historyContent) {
     renderHistoryList(lastHistoryData, historyContent, targetLang);
+  }
+
+  // Re-render currently displayed supported crops catalog if present
+  if (lastCatalogData && supportedCropsList) {
+    renderSupportedCrops(lastCatalogData, supportedCropsList, targetLang, supportedSearchQuery, supportedExpandAll);
   }
 
   return targetLang;
@@ -1284,32 +1380,23 @@ function formatTimestamp(isoString, lang = currentLang) {
 }
 
 /**
- * Switch views between New Leaf Analysis and Prediction History.
+ * Switch views between Leaf Analysis, Supported Crops, and Prediction History.
  */
 function showSection(sectionName) {
-  if (sectionName === "history") {
-    if (analysisSection) analysisSection.style.display = "none";
-    if (historySection) historySection.style.display = "block";
-    if (navAnalysisBtn) {
-      navAnalysisBtn.classList.remove("active");
-      navAnalysisBtn.setAttribute("aria-selected", "false");
+  const sections = {
+    analysis: { el: analysisSection, btn: navAnalysisBtn },
+    supported: { el: supportedSection, btn: navSupportedBtn },
+    history: { el: historySection, btn: navHistoryBtn }
+  };
+  const target = sections[sectionName] ? sectionName : "analysis";
+  Object.entries(sections).forEach(([key, pair]) => {
+    const active = key === target;
+    if (pair.el) pair.el.style.display = active ? "block" : "none";
+    if (pair.btn) {
+      pair.btn.classList.toggle("active", active);
+      pair.btn.setAttribute("aria-selected", String(active));
     }
-    if (navHistoryBtn) {
-      navHistoryBtn.classList.add("active");
-      navHistoryBtn.setAttribute("aria-selected", "true");
-    }
-  } else {
-    if (historySection) historySection.style.display = "none";
-    if (analysisSection) analysisSection.style.display = "block";
-    if (navHistoryBtn) {
-      navHistoryBtn.classList.remove("active");
-      navHistoryBtn.setAttribute("aria-selected", "false");
-    }
-    if (navAnalysisBtn) {
-      navAnalysisBtn.classList.add("active");
-      navAnalysisBtn.setAttribute("aria-selected", "true");
-    }
-  }
+  });
 }
 
 /**
@@ -1577,9 +1664,236 @@ async function loadHistory() {
   }
 }
 
+/**
+ * Filter supported crops catalog by crop name, condition, or alias (English & Hindi).
+ */
+function filterSupportedCrops(crops, query = "", lang = currentLang) {
+  if (!Array.isArray(crops)) return [];
+  const q = String(query || "").trim().toLowerCase();
+  if (!q) return crops;
+
+  const isHindi = lang === "hi";
+  return crops.reduce((acc, cropEntry) => {
+    if (!cropEntry || typeof cropEntry !== "object") return acc;
+    const rawCrop = String(cropEntry.crop || "");
+    const cropDisplay = isHindi ? translateCrop(rawCrop, "hi") : rawCrop;
+    const cropMatches = rawCrop.toLowerCase().includes(q) || cropDisplay.toLowerCase().includes(q);
+
+    const conditions = Array.isArray(cropEntry.conditions) ? cropEntry.conditions : [];
+    if (cropMatches) {
+      acc.push(cropEntry);
+      return acc;
+    }
+
+    const matchingConditions = conditions.filter((cond) => {
+      if (!cond || typeof cond !== "object") return false;
+      const condName = String(cond.condition || "");
+      const condDisplay = isHindi ? translateDisease(condName, "hi") : condName;
+      const canonical = String(cond.canonical_label || "");
+      const aliases = Array.isArray(cond.aliases) ? cond.aliases.join(" ") : "";
+      return (
+        condName.toLowerCase().includes(q) ||
+        condDisplay.toLowerCase().includes(q) ||
+        canonical.toLowerCase().includes(q) ||
+        aliases.toLowerCase().includes(q)
+      );
+    });
+
+    if (matchingConditions.length > 0) {
+      acc.push({
+        ...cropEntry,
+        conditions: matchingConditions
+      });
+    }
+    return acc;
+  }, []);
+}
+
+/**
+ * Render the Supported Crops & Diseases summary metrics and expandable crop-wise list.
+ * - Safe against XSS and null/malformed fields.
+ * - Displays grouped duplicate aliases transparently.
+ * - Supports live English/Hindi switching and search filtering.
+ */
+function renderSupportedCrops(catalogData, targetElement = null, lang = currentLang, query = "", expandAll = false, statsElement = supportedStats) {
+  const activeLang = (lang === "hi") ? "hi" : "en";
+  const isHindi = activeLang === "hi";
+  const dict = I18N[activeLang];
+
+  if (catalogData && typeof catalogData === "object") {
+    lastCatalogData = catalogData;
+  }
+
+  const crops = (catalogData && Array.isArray(catalogData.crops)) ? catalogData.crops : [];
+  const rawCount = (catalogData && typeof catalogData.raw_class_count === "number") ? catalogData.raw_class_count : 0;
+  const canonicalCount = (catalogData && typeof catalogData.canonical_class_count === "number") ? catalogData.canonical_class_count : 0;
+  const aliasPairsCount = (catalogData && typeof catalogData.duplicate_alias_pairs_count === "number") ? catalogData.duplicate_alias_pairs_count : 0;
+  const cropCount = (catalogData && typeof catalogData.crop_count === "number") ? catalogData.crop_count : crops.length;
+
+  const statsHTML = `
+    <div class="stat-pill">
+      <span class="stat-value">${escapeHtml(String(cropCount))}</span>
+      <span class="stat-label">${escapeHtml(dict.statCrops)}</span>
+    </div>
+    <div class="stat-pill">
+      <span class="stat-value">${escapeHtml(String(canonicalCount))}</span>
+      <span class="stat-label">${escapeHtml(dict.statCanonical)}</span>
+    </div>
+    <div class="stat-pill">
+      <span class="stat-value">${escapeHtml(String(rawCount))}</span>
+      <span class="stat-label">${escapeHtml(dict.statRaw)}</span>
+    </div>
+    <div class="stat-pill">
+      <span class="stat-value">${escapeHtml(String(aliasPairsCount))}</span>
+      <span class="stat-label">${escapeHtml(dict.statAliases)}</span>
+    </div>
+  `;
+
+  if (statsElement) {
+    statsElement.innerHTML = statsHTML;
+  }
+
+  const filtered = filterSupportedCrops(crops, query, activeLang);
+  const autoOpen = Boolean(expandAll || String(query || "").trim().length > 0);
+
+  let listHTML = "";
+  if (filtered.length === 0) {
+    listHTML = `
+      <div class="history-empty">
+        <p>${escapeHtml(dict.noMatchingCrops)}</p>
+      </div>
+    `;
+  } else {
+    listHTML = filtered.map((cropEntry) => {
+      const rawCrop = String(cropEntry.crop || "Unknown");
+      const cropLabel = escapeHtml(isHindi ? translateCrop(rawCrop, "hi") : rawCrop);
+      const glyph = getCropGlyph(rawCrop);
+      const conditions = Array.isArray(cropEntry.conditions) ? cropEntry.conditions : [];
+      const countText = `${conditions.length} ${dict.conditionsCountSuffix}`;
+      const rawCropCount = (typeof cropEntry.raw_count === "number" && cropEntry.raw_count !== cropEntry.canonical_count)
+        ? ` · ${cropEntry.raw_count} raw`
+        : "";
+
+      const itemsHTML = conditions.map((cond) => {
+        const rawCond = String(cond.condition || "Unknown");
+        const displayCond = isHindi ? translateDisease(rawCond, "hi") : rawCond;
+        const badgeClass = cond.is_healthy ? "cond-badge-healthy" : (cond.is_rotten ? "cond-badge-rotten" : "cond-badge-disease");
+        const badgeText = cond.is_healthy ? dict.healthyTag : (cond.is_rotten ? dict.rottenTag : dict.diseaseTag);
+        const aliases = Array.isArray(cond.aliases) ? cond.aliases.filter(Boolean) : [];
+        const aliasHTML = aliases.length > 0
+          ? `<div class="crop-alias-note">${escapeHtml(dict.aliasMergedLabel)} <code>${escapeHtml(aliases.join(", "))}</code></div>`
+          : "";
+        return `
+          <li class="crop-condition-item">
+            <div class="crop-condition-main">
+              <span class="crop-condition-name">${escapeHtml(displayCond)}</span>
+              <span class="crop-condition-badge ${badgeClass}">${escapeHtml(badgeText)}</span>
+            </div>
+            ${aliasHTML}
+          </li>
+        `;
+      }).join("");
+
+      return `
+        <details class="crop-accordion"${autoOpen ? " open" : ""}>
+          <summary class="crop-accordion-summary">
+            <span class="crop-summary-left">
+              <span class="crop-glyph" aria-hidden="true">${glyph}</span>
+              <span class="crop-summary-name">${cropLabel}</span>
+            </span>
+            <span class="crop-summary-count">${escapeHtml(countText + rawCropCount)}</span>
+          </summary>
+          <ul class="crop-condition-list">
+            ${itemsHTML}
+          </ul>
+        </details>
+      `;
+    }).join("");
+  }
+
+  if (targetElement) {
+    targetElement.innerHTML = listHTML;
+  }
+  return { statsHTML, listHTML, matchCount: filtered.length };
+}
+
+/**
+ * Fetch supported crops catalog from backend and cache for instant language switching.
+ */
+async function loadSupportedCrops() {
+  if (!supportedCropsList) return;
+  if (lastCatalogData) {
+    renderSupportedCrops(lastCatalogData, supportedCropsList, currentLang, supportedSearchQuery, supportedExpandAll);
+    return;
+  }
+
+  const isHindi = currentLang === "hi";
+  const loadingMsg = isHindi ? I18N.hi.loadingCatalog : I18N.en.loadingCatalog;
+  supportedCropsList.innerHTML = `
+    <div class="history-loading">
+      <div class="spinner-icon" aria-hidden="true">🌱</div>
+      <p>${escapeHtml(loadingMsg)}</p>
+    </div>
+  `;
+
+  try {
+    const response = await fetch(`${BACKEND_URL}/supported-crops`);
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    const data = await response.json();
+    renderSupportedCrops(data, supportedCropsList, currentLang, supportedSearchQuery, supportedExpandAll);
+  } catch (err) {
+    const unableTitle = isHindi ? I18N.hi.unableCatalogTitle : I18N.en.unableCatalogTitle;
+    const retryText = isHindi ? I18N.hi.retryBtn : I18N.en.retryBtn;
+    supportedCropsList.innerHTML = `
+      <div class="history-error">
+        <div class="error-icon" aria-hidden="true">⚠️</div>
+        <h3>${escapeHtml(unableTitle)}</h3>
+        <p class="error-detail">${escapeHtml(err.message || "Connection error")}</p>
+        <button id="retryCatalogBtn" class="btn-retry">${escapeHtml(retryText)}</button>
+      </div>
+    `;
+    const retryBtn = supportedCropsList.querySelector("#retryCatalogBtn");
+    if (retryBtn) {
+      retryBtn.addEventListener("click", () => loadSupportedCrops());
+    }
+  }
+}
+
 // Attach Navigation Event Listeners
 if (navAnalysisBtn) {
   navAnalysisBtn.addEventListener("click", () => showSection("analysis"));
+}
+if (navSupportedBtn) {
+  navSupportedBtn.addEventListener("click", () => {
+    showSection("supported");
+    loadSupportedCrops();
+  });
+}
+if (backFromSupportedBtn) {
+  backFromSupportedBtn.addEventListener("click", () => showSection("analysis"));
+}
+if (cropSearchInput) {
+  cropSearchInput.addEventListener("input", (e) => {
+    supportedSearchQuery = e.target.value || "";
+    if (lastCatalogData && supportedCropsList) {
+      renderSupportedCrops(lastCatalogData, supportedCropsList, currentLang, supportedSearchQuery, supportedExpandAll);
+    }
+  });
+}
+if (toggleAllCropsBtn) {
+  toggleAllCropsBtn.addEventListener("click", () => {
+    supportedExpandAll = !supportedExpandAll;
+    const dict = I18N[currentLang] || I18N.en;
+    const labelEl = document.getElementById("toggleAllCropsText");
+    if (labelEl) {
+      labelEl.textContent = supportedExpandAll ? dict.collapseAllCrops : dict.expandAllCrops;
+    }
+    if (lastCatalogData && supportedCropsList) {
+      renderSupportedCrops(lastCatalogData, supportedCropsList, currentLang, supportedSearchQuery, supportedExpandAll);
+    }
+  });
 }
 if (navHistoryBtn) {
   navHistoryBtn.addEventListener("click", () => {
@@ -1602,6 +1916,8 @@ if (typeof module !== "undefined" && module.exports) {
     renderPredictionResult,
     initAccordionControls,
     renderHistoryList,
+    filterSupportedCrops,
+    renderSupportedCrops,
     formatTimestamp,
     getCropGlyph,
     showSection,
