@@ -1,28 +1,26 @@
-# Render Blueprint for CropSense (Single-worker Docker deployment with persistent SQLite disk)
+# Render Blueprint for CropSense (Free web service, single-worker Docker, ephemeral SQLite)
 # NOTE: Set ALLOWED_ORIGINS and MODEL_WEIGHTS_URL in the Render dashboard before deploying.
 # Do NOT commit real secrets or model weights to Git.
+# LIMITATIONS (Free Tier): 512 MB RAM, spins down when idle, and /tmp SQLite data is ephemeral
+# (wiped on every restart, spin-down, or redeploy).
 services:
   - type: web
     name: cropsense
     runtime: docker
-    plan: starter
+    plan: free
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /health
     autoDeploy: true
-    disk:
-      name: cropsense-data
-      mountPath: /data
-      sizeGB: 1
     envVars:
       - key: DEBUG
         value: "false"
       - key: PORT
         value: "8000"
       - key: DATABASE_URL
-        value: sqlite:////data/cropsense_prod.db
+        value: sqlite:////tmp/cropsense/cropsense_prod.db
       - key: UPLOAD_DIRECTORY
-        value: /data/uploads
+        value: /tmp/cropsense/uploads
       - key: PERSIST_UPLOADS
         value: "false"
       - key: ALLOW_PUBLIC_HISTORY
@@ -31,6 +29,14 @@ services:
         value: "60.0"
       - key: MAX_UPLOAD_SIZE
         value: "5242880"
+      - key: OMP_NUM_THREADS
+        value: "1"
+      - key: MKL_NUM_THREADS
+        value: "1"
+      - key: OPENBLAS_NUM_THREADS
+        value: "1"
+      - key: MALLOC_ARENA_MAX
+        value: "2"
       - key: ALLOWED_ORIGINS
         sync: false
       - key: MODEL_WEIGHTS_URL

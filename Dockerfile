@@ -36,22 +36,26 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PATH="/opt/venv/bin:$PATH" \
     PORT=8000 \
     DEBUG=false \
-    DATABASE_URL=sqlite:////data/cropsense_prod.db \
-    UPLOAD_DIRECTORY=/data/uploads \
-    PERSIST_UPLOADS=false
+    DATABASE_URL=sqlite:////tmp/cropsense/cropsense_prod.db \
+    UPLOAD_DIRECTORY=/tmp/cropsense/uploads \
+    PERSIST_UPLOADS=false \
+    OMP_NUM_THREADS=1 \
+    MKL_NUM_THREADS=1 \
+    OPENBLAS_NUM_THREADS=1 \
+    MALLOC_ARENA_MAX=2
 
 WORKDIR /app
 
-# Create non-root user and persistent data directories
+# Create non-root user and writable ephemeral/log directories
 RUN groupadd --gid 1000 cropsense && \
     useradd --uid 1000 --gid 1000 --create-home --shell /bin/sh cropsense && \
-    mkdir -p /data/uploads/original /data/uploads/processed /app/backend/logs
+    mkdir -p /tmp/cropsense/uploads/original /tmp/cropsense/uploads/processed /app/backend/logs
 
 COPY --from=builder --chown=cropsense:cropsense /opt/venv /opt/venv
 COPY --from=builder --chown=cropsense:cropsense /app/backend /app/backend
 COPY --chown=cropsense:cropsense frontend /app/frontend
 
-RUN chown -R cropsense:cropsense /data /app/backend/logs
+RUN chown -R cropsense:cropsense /tmp/cropsense /app/backend/logs
 
 USER cropsense
 

@@ -11,7 +11,7 @@ CropSense is an academic web application that provides preliminary screening of 
 * **Model**: MobileNetV2 (`backend/crop_sense_model.pth`, 134 classes, local CPU inference)
 * **Leaf Detector**: Safe pass-through in `backend/leaf_detector.py` (no generic COCO YOLO cropping)
 * **Uploads**: Disabled by default (`PERSIST_UPLOADS=false`) for public academic deployment so uploaded images are not retained on disk
-* **Database**: Fresh SQLite database on persistent disk in production (`sqlite:////data/cropsense_prod.db`) or PostgreSQL via `DATABASE_URL`
+* **Database**: Ephemeral SQLite database on `/tmp` for Render Free Tier (`sqlite:////tmp/cropsense/cropsense_prod.db`), or managed PostgreSQL via `DATABASE_URL`
 
 ## Model Checkpoint Provisioning
 
@@ -55,8 +55,8 @@ Open `http://127.0.0.1:8000/app/home.html`.
 | Variable | Default | Purpose |
 | :--- | :--- | :--- |
 | `DEBUG` | `false` | Fail-closed production mode; keep `false` publicly |
-| `DATABASE_URL` | `sqlite:///./cropsense_app.db` | Set to `sqlite:////data/cropsense_prod.db` on Render persistent disk |
-| `UPLOAD_DIRECTORY` | `backend/uploads` | Private storage path (only used if `PERSIST_UPLOADS=true`) |
+| `DATABASE_URL` | `sqlite:///./cropsense_app.db` | Set to `sqlite:////tmp/cropsense/cropsense_prod.db` on Render Free Tier |
+| `UPLOAD_DIRECTORY` | `backend/uploads` | Private storage path (unused while `PERSIST_UPLOADS=false`) |
 | `PERSIST_UPLOADS` | `false` | Keeps user-uploaded images off disk in public academic deployment |
 | `MAX_UPLOAD_SIZE` | `5242880` | 5 MB hard upload cap enforced incrementally (returns HTTP `413`) |
 | `CONFIDENCE_THRESHOLD` | `60.0` | Low-confidence abstention threshold (%) |
@@ -84,7 +84,6 @@ docker build \
   -t cropsense:prod .
 
 docker run --rm -p 8000:8000 \
-  -v cropsense_data:/data \
   -e DEBUG=false \
   -e PERSIST_UPLOADS=false \
   -e ALLOW_PUBLIC_HISTORY=false \
@@ -94,13 +93,19 @@ docker run --rm -p 8000:8000 \
   cropsense:prod
 ```
 
-The multi-stage `Dockerfile` keeps `MODEL_WEIGHTS_URL` strictly inside the builder stage so it never enters runtime image layers or environment metadata, installs CPU-only PyTorch wheels, runs as non-root `cropsense` (uid 1000), and runs one Uvicorn worker (`--workers 1`).
+The multi-stage `Dockerfile` keeps `MODEL_WEIGHTS_URL` strictly inside the builder stage so it never enters runtime image layers or environment metadata, installs CPU-only PyTorch wheels, sets single-thread/low-arena memory caps (`OMP_NUM_THREADS=1`, `MKL_NUM_THREADS=1`, `OPENBLAS_NUM_THREADS=1`, `MALLOC_ARENA_MAX=2`), runs as non-root `cropsense` (uid 1000), and runs one Uvicorn worker (`--workers 1`).
 
-## Render Deployment
+## Render Free Tier Deployment
 
 1. Host the verified `backend/crop_sense_model.pth` at a direct HTTPS URL.
 2. Push only the intended production files to GitHub.
-3. In Render: **New → Blueprint** and select this repository (`render.yaml`).
+3. In Render: **New → Blueprint** and select this repository (`render.yaml`, configured with `plan: free` and no persistent disk).
 4. Set `MODEL_WEIGHTS_URL` (HTTPS URL to checkpoint) and `ALLOWED_ORIGINS` (`https://<service>.onrender.com`) in Render environment settings.
-5. Verify the `/data` persistent disk (`cropsense-data`, 1 GB) is attached (requires Starter plan or higher).
-6. Probe after deploy: `/health` (`200`), `/app/home.html` (`200`), `/history` (`403` without key), `/telemetry/abstentions` (`403` without key), `/predict` with a valid leaf image (`200`) and >5 MB file (`413`).
+5. Deploy and probe: `/health` (`200`), `/app/home.html` (`200`), `/history` (`403` without key), `/telemetry/abstentions` (`403` without key), `/predict` with a valid leaf image (`200`) and >5 MB file (`413`).
+
+### Free-Tier Limitations
+
+* **Ephemeral database**: `/tmp/cropsense/cropsense_prod.db` is wiped whenever the instance restarts, redeploys, or spins down. Prediction history and abstention records do **not** persist across restarts. (Use a managed PostgreSQL database or a paid persistent disk if persistence is needed.)
+* **No stored uploads**: `PERSIST_UPLOADS=false` keeps uploaded images off disk entirely.
+* **512 MB RAM ceiling**: PyTorch CPU + MobileNetV2 + FastAPI fits tightly in 512 MB with one Uvicorn worker (`--workers 1`) and single-threaded BLAS/OpenMP. Very high-resolution images (even under the 5 MB compressed JPEG limit) expand into large float32 NumPy arrays during input validation and can trigger OOM restarts.
+* **Cold starts & idle spin-down**: Free web services spin down after inactivity; the first request after sleep incurs container wake-up plus PyTorch/model import latency (~30–60+ seconds).
